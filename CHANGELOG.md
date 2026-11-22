@@ -193,6 +193,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accept value forms of supported block elements in `NewAccessory`.
 - Return an error from `UploadToURL` when no upload source is provided.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
+- Decode empty user profile custom-field arrays containing whitespace.
 
 ## [0.36.0] - 2026-11-14
 

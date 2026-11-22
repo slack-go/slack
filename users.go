@@ -74,16 +74,16 @@ type UserProfileCustomFields struct {
 // null clear previous fields. After a decoding error, the previous fields are
 // unchanged.
 func (fields *UserProfileCustomFields) UnmarshalJSON(b []byte) error {
-	// https://github.com/slack-go/slack/pull/298#discussion_r185159233
-	if string(b) == "[]" {
-		fields.fields = nil
-		return nil
-	}
 	// Decode into a new map: encoding/json merges into an existing one, which
 	// would keep fields from a previously decoded user.
 	var m map[string]UserProfileCustomField
 	if err := json.Unmarshal(b, &m); err != nil {
-		return err
+		// Slack can send an empty array for profiles without custom fields.
+		var array []json.RawMessage
+		if json.Unmarshal(b, &array) != nil || len(array) != 0 {
+			return err
+		}
+		m = nil
 	}
 	fields.fields = m
 	return nil

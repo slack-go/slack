@@ -800,9 +800,10 @@ func TestSetFieldsMap(t *testing.T) {
 
 func TestUserProfileCustomFieldsUnmarshalJSON(t *testing.T) {
 	fields := &UserProfileCustomFields{}
-	if err := json.Unmarshal([]byte(`[]`), fields); err != nil {
-		t.Fatal(err)
+	for _, input := range []string{"[]", "[ ]", "[\t\r\n]"} {
+		require.NoError(t, json.Unmarshal([]byte(input), fields), "decoding %q", input)
 	}
+	require.Error(t, json.Unmarshal([]byte(`[{}]`), fields))
 	if err := json.Unmarshal([]byte(`{
 	  "Xxxxxx": {
 		"value": "test value",
@@ -828,6 +829,7 @@ func TestUserProfileCustomFieldsUnmarshalJSONReusedValue(t *testing.T) {
 	}{
 		{"object replaces", `{"Yyyyyy":{"value":"new","alt":""}}`, map[string]UserProfileCustomField{"Yyyyyy": {Value: "new"}}, false},
 		{"empty array clears", `[]`, nil, false},
+		{"empty array with whitespace clears", "[ \t\r\n]", nil, false},
 		{"null clears", `null`, nil, false},
 		{"error keeps previous", `{"Yyyyyy":{"value":42}}`, old, true},
 	} {
