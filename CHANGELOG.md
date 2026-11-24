@@ -55,6 +55,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `Settings.AppLevelTokenRotationEnabled` for the
   [app manifest](https://docs.slack.dev/reference/app-manifest)
   `settings.app_level_token_rotation_enabled` key.
+- Add `AssistantSearchContextResults.Users` (`slack.AssistantSearchContextUser`) to decode
+  results for the `users` content type of
+  [`assistant.search.context`](https://docs.slack.dev/reference/methods/assistant.search.context),
+  and `IsArchived` and `ChannelType` to `slack.AssistantSearchContextChannel`. Slack's
+  reference doesn't document the user result fields; they come from live responses and
+  the Java SDK model.
 
 ### Changed
 
