@@ -70,16 +70,23 @@ type UserProfileCustomFields struct {
 	fields map[string]UserProfileCustomField
 }
 
-// UnmarshalJSON is the implementation of the json.Unmarshaler interface.
+// UnmarshalJSON replaces the custom fields on success. Empty arrays and JSON
+// null clear previous fields. After a decoding error, the previous fields are
+// unchanged.
 func (fields *UserProfileCustomFields) UnmarshalJSON(b []byte) error {
-	// Replace, don't merge: encoding/json reuses a non-nil map, which would
-	// leave fields from a previously decoded user in place.
-	fields.fields = nil
 	// https://github.com/slack-go/slack/pull/298#discussion_r185159233
 	if string(b) == "[]" {
+		fields.fields = nil
 		return nil
 	}
-	return json.Unmarshal(b, &fields.fields)
+	// Decode into a new map: encoding/json merges into an existing one, which
+	// would keep fields from a previously decoded user.
+	var m map[string]UserProfileCustomField
+	if err := json.Unmarshal(b, &m); err != nil {
+		return err
+	}
+	fields.fields = m
+	return nil
 }
 
 // MarshalJSON is the implementation of the json.Marshaler interface.
