@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `Settings.AppLevelTokenRotationEnabled` for the
   [app manifest](https://docs.slack.dev/reference/app-manifest)
   `settings.app_level_token_rotation_enabled` key.
+- Add `SetManagedAppPermissions` and its `Context` variant to set who can interact
+  with a managed app before it is installed, via
+  [`apps.managed.permissions.set`](https://docs.slack.dev/reference/methods/apps.managed.permissions.set).
+  The client token must be a user or bot token of the manager app. The response's
+  `PermissionType`, `ChannelRestrictionMode`, and `UserIDs` aren't in Slack's reference;
+  they come from a [live run in Slack's Java SDK](https://github.com/slackapi/java-slack-sdk/pull/1708).
+  `app_owner` comes back as `PermissionType` `named_entities`, with the owner in `UserIDs`.
 
 ### Changed
 
