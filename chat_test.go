@@ -950,6 +950,18 @@ func TestStopStream(t *testing.T) {
 				"blocks":        []string{blockStr},
 			},
 		},
+		"with session status": {
+			endpoint: "/chat.stopStream",
+			opt: []MsgOption{
+				MsgOptionSessionStatus(AgentSessionStatusSuspended),
+			},
+			expected: url.Values{
+				"channel":        []string{"CXXX"},
+				"token":          []string{"testing-token"},
+				"ts":             []string{"1234567890.123456"},
+				"session_status": []string{"suspended"},
+			},
+		},
 	}
 
 	once.Do(startServer)

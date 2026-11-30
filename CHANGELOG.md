@@ -59,6 +59,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PermissionType`, `ChannelRestrictionMode`, and `UserIDs` aren't in Slack's reference;
   they come from a [live run in Slack's Java SDK](https://github.com/slackapi/java-slack-sdk/pull/1708).
   `app_owner` comes back as `PermissionType` `named_entities`, with the owner in `UserIDs`.
+- Add `MsgOptionSessionStatus` to set
+  [`chat.stopStream`](https://docs.slack.dev/reference/methods/chat.stopStream)'s
+  `session_status` argument, the agent session status after the stream stops. It takes
+  the `AgentSessionStatus*` constants.
 
 ### Changed
 
