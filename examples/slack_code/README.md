@@ -18,12 +18,14 @@ and a read-only `info` action to inspect the channel's decoded metadata.
    ```
 
 3. Add `code_channels:manage` to the bot token scopes and install or reinstall
-   the app. The optional `create-canvas` action also needs `canvases:write`.
+   the app. The optional `create-canvas` action also needs `canvases:write`,
+   and `upload-html` needs `files:write`.
    The `info` action needs `channels:read` for public channels or `groups:read`
    for private channels.
 4. Set `SLACK_BOT_TOKEN` to the installed app's bot token in your environment.
 5. Run the commands below from the repository root. Replace `C_CODE`, `F_CANVAS`,
-   and `Ct_VIEW` with IDs returned by previous commands.
+   `F_HTML`, and `Ct_VIEW` with IDs returned by previous commands, and `F_LIST`
+   with the ID of a Slack List the app created or one shared in the channel.
 
 The CLI makes Web API calls and exits. Receiving events, view interactions, or
 agent slash commands requires a running app, such as the
@@ -54,6 +56,9 @@ go run ./examples/slack_code -action properties -channel C_CODE \
 This sets an informational context-bar item and the external resource URL.
 The context-bar array replaces the current set. Add `-summary-ts` with the
 timestamp of an existing summary message to record that message as the summary.
+Add `-pr-status` with `open`, `draft`, `merged`, `closed`, or `blocked` to set
+the channel's PR status, or `-pr-status ''` to clear it. Slack rejects any other
+value with `invalid_pr_status` and saves nothing from that call.
 The example uses informational items; typed `code_channel_action` handling is
 pending a documented payload schema.
 
@@ -85,6 +90,7 @@ channel. The command reads the channel without changing it.
 | `agent_session.origin_link` | The source channel and message timestamp, when the channel was created with an origin link. |
 | `code_channel.context_bar_items` | The items displayed at the top of the channel, including their `bot_user_id`, labels, URLs, and action types. |
 | `code_channel.summary_message` | The summary message timestamp and optional parent thread timestamp, after setting a summary. |
+| `code_channel.pr_status` | The PR status set with `-pr-status`. |
 | `code_channel.agent_session_views` | The views attached to the channel, with their IDs, types, names, backing file or canvas IDs, versions, owner IDs, and timestamps when present. |
 
 Some fields only appear after the corresponding feature is used. An omitted
@@ -168,12 +174,24 @@ go run ./examples/slack_code -action set-view -channel C_CODE \
   -type diff -content-file examples/slack_code/changes.diff
 ```
 
-The Block Kit file must be a JSON array of blocks. A diff view is unique within
-the channel and does not need a view key. Slack permits up to five views per
-channel.
+The Block Kit file must be a JSON array of blocks. A diff view without a view key
+fills the channel's built-in Code tab. Add `-view-key` and `-name` to give a diff
+its own tab instead; the Code tab then keeps its last diff. A channel holds up to
+10 pull request views plus 10 views of other types.
 
-To display a pull request's diff, download the unified diff with the GitHub CLI
-and publish it as a diff view:
+Show a GitHub pull request as a PR tab:
+
+```sh
+go run ./examples/slack_code -action set-view -channel C_CODE \
+  -type pull_request -view-key slack-go/slack#1623 \
+  -pr-url https://github.com/slack-go/slack/pull/1623
+```
+
+The tab loads only for repositories where the
+[Slack Code GitHub App](https://docs.slack.dev/ai/slack-code/pr-tabs#requirements)
+is installed and approved in Slack. Until then, Slack still saves the view, and
+the response includes the `github_not_connected` warning. In that case, publish
+the pull request's unified diff as a diff view:
 
 ```sh
 gh pr diff 1623 --repo slack-go/slack --color never > /tmp/slack-code-pr.diff
@@ -181,14 +199,31 @@ go run ./examples/slack_code -action set-view -channel C_CODE \
   -type diff -content-file /tmp/slack-code-pr.diff
 ```
 
-Replace the repository and PR number with your own. This replaces the channel's
-existing diff view.
+Replace the repository and PR number with your own.
 
-Slack's [method reference](https://docs.slack.dev/reference/methods/agents.conversations.setView/)
-also documents `type: "pull_request"` with `pr_url`, but a live run returned
-`invalid_view_type` for that type. The CLI retains `-type pull_request -pr-url`
-for compatibility with the documented API and reports a diff-view workaround
-when Slack rejects it. The reference does not explain the availability difference.
+Pin a Slack List as a tab:
+
+```sh
+go run ./examples/slack_code -action set-view -channel C_CODE \
+  -type list -list F_LIST -name 'Launch checklist' -access write
+```
+
+Without `-name`, the tab shows the list's own title. For a list the app didn't
+create, Slack caps `-access` at the app's own access to the list.
+
+An HTML view can also come from a file the bot uploaded. Upload the report, then
+attach the returned `file_id`:
+
+```sh
+go run ./examples/slack_code -action upload-html \
+  -content-file examples/slack_code/report.html
+go run ./examples/slack_code -action set-view -channel C_CODE \
+  -view-key review/uploaded-report.html -name 'Uploaded report' -file F_HTML
+```
+
+The app owns that file. To change the view, upload a new file and run `set-view`
+again with the same view key. A view key keeps the way its view was created, so
+sending `-content-file` for it returns `view_source_conflict`.
 
 ## Attach, read, and revise a canvas
 
@@ -209,7 +244,7 @@ Attach the standalone canvas with comment access:
 
 ```sh
 go run ./examples/slack_code -action set-view -channel C_CODE \
-  -type canvas -view-key review/plan -name Plan -canvas F_CANVAS -access comment
+  -type canvas -name Plan -canvas F_CANVAS -access comment
 go run ./examples/slack_code -action get-canvas -channel C_CODE -canvas F_CANVAS
 ```
 
@@ -270,7 +305,9 @@ and legacy `views` before concluding that the channel has no views. Slack return
 view has already been removed. Publish another view with `set-view` to continue
 testing removal, then list again to get its current ID.
 
-Removing HTML, diff, or Block Kit views also deletes their backing content files.
+Removing HTML, diff, or Block Kit views also deletes their backing content files,
+except an HTML view attached with `-file`: Slack leaves that file shared in the
+channel for the app to delete.
 Removing a canvas view removes the tab and its view metadata.
 
 When finished, archive the channel:
