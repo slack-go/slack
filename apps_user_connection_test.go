@@ -100,6 +100,27 @@ func TestBulkUpdateUserConnections(t *testing.T) {
 	}
 }
 
+func TestUpdateUserConnection(t *testing.T) {
+	for _, status := range []UserConnectionStatus{UserConnectionStatusConnected, UserConnectionStatusDisconnected} {
+		t.Run(string(status), func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, http.MethodPost, r.Method)
+				assert.Equal(t, "/apps.user.connection.update", r.URL.Path)
+				if !assert.NoError(t, r.ParseForm()) {
+					return
+				}
+				assert.Equal(t, url.Values{
+					"token": {"testing-token"}, "user_id": {"U12345678"}, "status": {string(status)},
+				}, r.PostForm)
+				_, _ = w.Write([]byte(`{"ok":true}`))
+			}))
+			defer server.Close()
+			api := New("testing-token", OptionAPIURL(server.URL+"/"))
+			require.NoError(t, api.UpdateUserConnection("U12345678", status))
+		})
+	}
+}
+
 func TestUserConnectionValidation(t *testing.T) {
 	api := New("testing-token", OptionAPIURL(":invalid"))
 	for _, options := range [][]RequestUserConnectionAuthOption{nil, {nil}, {RequestUserConnectionAuthOptionUserID("")}} {
@@ -143,6 +164,9 @@ func TestUserConnectionRequestErrors(t *testing.T) {
 		{"bulk update", func(api *Client, ctx context.Context) error {
 			_, err := api.BulkUpdateUserConnectionsContext(ctx, []string{"U123"}, nil)
 			return err
+		}},
+		{"update", func(api *Client, ctx context.Context) error {
+			return api.UpdateUserConnectionContext(ctx, "U123", UserConnectionStatusConnected)
 		}},
 	} {
 		t.Run(method.name, func(t *testing.T) {
