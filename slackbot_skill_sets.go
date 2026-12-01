@@ -2,6 +2,7 @@ package slack
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"strconv"
 )
@@ -197,6 +198,59 @@ func (api *Client) ListSlackbotSkillSetsContext(ctx context.Context, options ...
 	}
 	response := &ListSlackbotSkillSetsResponse{}
 	if err := api.postMethod(ctx, "slackbot.skillSets.list", params.values, response); err != nil {
+		return nil, err
+	}
+	return response, response.Err()
+}
+
+// SlackbotSkillSetItemsResponse preserves individual failures when Err returns
+// failed_for_some_skills. Always inspect the response even when err is non-nil.
+type SlackbotSkillSetItemsResponse struct {
+	SlackResponse
+	FailedSkills []SlackbotSkillFailure `json:"failed_skills,omitempty"`
+}
+
+// AddSlackbotSkillsToSkillSet appends 1 to 20 canvas skills to a skill set,
+// making them available to everyone with the set in their library who can view
+// them. The caller needs edit access. A set holds at most 25 skills, counting
+// ones the caller can't see; skills already in the set succeed without moving.
+// Each distinct ID is processed once, in order. Partial successes remain
+// applied; inspect FailedSkills on error. Retrying is safe. Requires skills:write.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.items.add
+func (api *Client) AddSlackbotSkillsToSkillSet(skillSetID string, skillIDs []string) (*SlackbotSkillSetItemsResponse, error) {
+	return api.AddSlackbotSkillsToSkillSetContext(context.Background(), skillSetID, skillIDs)
+}
+
+// AddSlackbotSkillsToSkillSetContext adds skills to a skill set with a custom context.
+func (api *Client) AddSlackbotSkillsToSkillSetContext(ctx context.Context, skillSetID string, skillIDs []string) (*SlackbotSkillSetItemsResponse, error) {
+	return api.slackbotSkillSetItems(ctx, "slackbot.skillSets.items.add", skillSetID, skillIDs)
+}
+
+// RemoveSlackbotSkillsFromSkillSet removes 1 to 20 skills from a skill set for
+// everyone with the set in their library. The caller needs edit access, and can
+// remove skills they can't see. Skills not in the set succeed. The skills, their
+// sharing, and separate library entries are unchanged. Partial successes remain
+// applied; inspect FailedSkills on error. Requires skills:write.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.items.remove
+func (api *Client) RemoveSlackbotSkillsFromSkillSet(skillSetID string, skillIDs []string) (*SlackbotSkillSetItemsResponse, error) {
+	return api.RemoveSlackbotSkillsFromSkillSetContext(context.Background(), skillSetID, skillIDs)
+}
+
+// RemoveSlackbotSkillsFromSkillSetContext removes skills from a skill set with a custom context.
+func (api *Client) RemoveSlackbotSkillsFromSkillSetContext(ctx context.Context, skillSetID string, skillIDs []string) (*SlackbotSkillSetItemsResponse, error) {
+	return api.slackbotSkillSetItems(ctx, "slackbot.skillSets.items.remove", skillSetID, skillIDs)
+}
+
+func (api *Client) slackbotSkillSetItems(ctx context.Context, method, skillSetID string, skillIDs []string) (*SlackbotSkillSetItemsResponse, error) {
+	ids, err := json.Marshal(append([]string{}, skillIDs...))
+	if err != nil {
+		return nil, err
+	}
+	values := url.Values{"token": {api.token}, "skill_set_id": {skillSetID}, "skill_ids": {string(ids)}}
+	response := &SlackbotSkillSetItemsResponse{}
+	if err := api.postMethod(ctx, method, values, response); err != nil {
 		return nil, err
 	}
 	return response, response.Err()

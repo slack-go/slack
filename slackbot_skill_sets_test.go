@@ -254,3 +254,40 @@ func TestListSlackbotSkillSets(t *testing.T) {
 	assert.Empty(t, response.SkillSets)
 	assert.Equal(t, "continue", response.ResponseMetadata.Cursor, "an empty page can still have a next page")
 }
+
+func TestSlackbotSkillSetItems(t *testing.T) {
+	for _, tt := range []struct {
+		method string
+		call   func(*Client, string, []string) (*SlackbotSkillSetItemsResponse, error)
+	}{
+		{"slackbot.skillSets.items.add", (*Client).AddSlackbotSkillsToSkillSet},
+		{"slackbot.skillSets.items.remove", (*Client).RemoveSlackbotSkillsFromSkillSet},
+	} {
+		t.Run(tt.method, func(t *testing.T) {
+			api := skillTestClient(t, tt.method, `{"skill_set_id":"F0789IJKL","skill_ids":["F0123ABCD","F0456EFGH"]}`, `{"ok":true}`)
+			response, err := tt.call(api, "F0789IJKL", []string{"F0123ABCD", "F0456EFGH"})
+			require.NoError(t, err)
+			assert.Empty(t, response.FailedSkills)
+
+			// The slackbot.skillSets.items.add reference error example.
+			api = skillTestClient(t, tt.method, `{"skill_set_id":"F0789IJKL","skill_ids":["F0123ABCD","F0456EFGH"]}`, `{
+  "ok": false,
+  "error": "failed_for_some_skills",
+  "failed_skills": [
+    {
+      "skill_id": "F0456EFGH",
+      "error": "skill_set_full"
+    }
+  ]
+}`)
+			response, err = tt.call(api, "F0789IJKL", []string{"F0123ABCD", "F0456EFGH"})
+			require.EqualError(t, err, "failed_for_some_skills")
+			require.NotNil(t, response, "partial failures must be inspectable")
+			assert.Equal(t, []SlackbotSkillFailure{{SkillID: "F0456EFGH", Error: "skill_set_full"}}, response.FailedSkills)
+
+			api = skillTestClient(t, tt.method, `{"skill_set_id":"F0789IJKL","skill_ids":[]}`, `{"ok":false,"error":"invalid_arguments"}`)
+			_, err = tt.call(api, "F0789IJKL", nil)
+			require.EqualError(t, err, "invalid_arguments", "nil IDs send an explicit [] for Slack to validate")
+		})
+	}
+}

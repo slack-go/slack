@@ -290,6 +290,12 @@ func TestSlackbotSkillsFailures(t *testing.T) {
 		{"skillSets.list", true, func(ctx context.Context, api *Client) (any, error) {
 			return api.ListSlackbotSkillSetsContext(ctx)
 		}},
+		{"skillSets.items.add", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.AddSlackbotSkillsToSkillSetContext(ctx, "F1", []string{"F2"})
+		}},
+		{"skillSets.items.remove", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.RemoveSlackbotSkillsFromSkillSetContext(ctx, "F1", []string{"F2"})
+		}},
 		{"skillSets.delete", false, func(ctx context.Context, api *Client) (any, error) {
 			return nil, api.DeleteSlackbotSkillSetContext(ctx, "F1")
 		}},
