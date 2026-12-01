@@ -969,10 +969,12 @@ func MsgOptionTaskDisplayMode(mode TaskDisplayMode) MsgOption {
 // MsgOptionSessionStatus sets session_status on chat.stopStream: the agent
 // session status to set after the stream stops. Accepts AgentSessionStatusActive
 // (Slack's default), AgentSessionStatusProcessing, AgentSessionStatusSuspended
-// or AgentSessionStatusClosed.
-func MsgOptionSessionStatus(status string) MsgOption {
+// or AgentSessionStatusClosed. An empty status leaves session_status unset.
+func MsgOptionSessionStatus(status AgentSessionStatus) MsgOption {
 	return func(config *sendConfig) error {
-		config.values.Set("session_status", status)
+		if status != "" {
+			config.values.Set("session_status", string(status))
+		}
 		return nil
 	}
 }

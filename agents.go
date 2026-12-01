@@ -321,7 +321,13 @@ func (api *Client) SetAgentConversationPropertiesContext(ctx context.Context, ch
 	return response, response.Err()
 }
 
-// Lifecycle statuses accepted by agents.sessions.setStatus.
+// AgentSessionStatus is an agent session lifecycle status. MsgOptionSessionStatus
+// takes it; the AgentSessionStatus* constants are its known values.
+type AgentSessionStatus string
+
+// Lifecycle statuses accepted by agents.sessions.setStatus and chat.stopStream's
+// session_status. They stay untyped so they still fit the string fields of
+// AgentSessionSetStatusParameters and AgentSessionSetStatusResponse.
 const (
 	AgentSessionStatusActive     = "active"
 	AgentSessionStatusProcessing = "processing"

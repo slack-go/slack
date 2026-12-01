@@ -62,7 +62,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `MsgOptionSessionStatus` to set
   [`chat.stopStream`](https://docs.slack.dev/reference/methods/chat.stopStream)'s
   `session_status` argument, the agent session status after the stream stops. It takes
-  the `AgentSessionStatus*` constants.
+  the new `AgentSessionStatus` type; the existing `AgentSessionStatus*` constants stay
+  untyped strings, so current code that uses them keeps compiling.
 
 ### Changed
 
