@@ -55,6 +55,21 @@ func TestSetAgentConversationView(t *testing.T) {
 			responseType: AgentViewTypeDiff,
 		},
 		{
+			name: "keyed diff sends its key, name, and cleared branch",
+			options: []SetAgentConversationViewOption{
+				SetAgentConversationViewOptionType(AgentViewTypeDiff),
+				SetAgentConversationViewOptionViewKey("diffs/retry-fix"),
+				SetAgentConversationViewOptionName("Retry fix"),
+				SetAgentConversationViewOptionContent(diff),
+				SetAgentConversationViewOptionBaseBranch(""),
+			},
+			want: url.Values{
+				"type": {"diff"}, "view_key": {"diffs/retry-fix"}, "name": {"Retry fix"},
+				"content": {diff}, "base_branch": {""},
+			},
+			responseType: AgentViewTypeDiff,
+		},
+		{
 			name: "block kit uses a JSON array",
 			options: []SetAgentConversationViewOption{
 				SetAgentConversationViewOptionType(AgentViewTypeBlockKit),
@@ -89,10 +104,12 @@ func TestSetAgentConversationView(t *testing.T) {
 			name: "pull request",
 			options: []SetAgentConversationViewOption{
 				SetAgentConversationViewOptionType(AgentViewTypePullRequest),
+				SetAgentConversationViewOptionViewKey("example/repo#42"),
 				SetAgentConversationViewOptionPRURL("https://github.com/example/repo/pull/42"),
 			},
 			want: url.Values{
-				"type": {"pull_request"}, "pr_url": {"https://github.com/example/repo/pull/42"},
+				"type": {"pull_request"}, "view_key": {"example/repo#42"},
+				"pr_url": {"https://github.com/example/repo/pull/42"},
 			},
 			responseType: AgentViewTypePullRequest,
 		},
