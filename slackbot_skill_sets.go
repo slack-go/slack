@@ -256,6 +256,49 @@ func (api *Client) slackbotSkillSetItems(ctx context.Context, method, skillSetID
 	return response, response.Err()
 }
 
+// AddSlackbotSkillSetToLibrary adds a skill set to the caller's library, giving
+// them the skills in it they can already view, now and as skills are added. It
+// doesn't copy, share, or grant access to skills, and skills the caller turned
+// off stay off. The set must be visible to the caller and in their organization.
+// Already-added sets succeed. With a bot token, this changes the bot's own
+// library. Requires skills:write.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.library.add
+func (api *Client) AddSlackbotSkillSetToLibrary(skillSetID string) error {
+	return api.AddSlackbotSkillSetToLibraryContext(context.Background(), skillSetID)
+}
+
+// AddSlackbotSkillSetToLibraryContext adds a skill set to the library with a custom context.
+func (api *Client) AddSlackbotSkillSetToLibraryContext(ctx context.Context, skillSetID string) error {
+	response := &SlackResponse{}
+	values := url.Values{"token": {api.token}, "skill_set_id": {skillSetID}}
+	if err := api.postMethod(ctx, "slackbot.skillSets.library.add", values, response); err != nil {
+		return err
+	}
+	return response.Err()
+}
+
+// RemoveSlackbotSkillSetFromLibrary removes a skill set from the caller's
+// library. Skills added separately, other sets, and org-enabled skills are kept,
+// and the set isn't deleted or unshared. The caller must still see the set: one
+// they've lost access to returns skill_set_not_found and stays in the library.
+// Sets not in the library succeed. Requires skills:write.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.library.remove
+func (api *Client) RemoveSlackbotSkillSetFromLibrary(skillSetID string) error {
+	return api.RemoveSlackbotSkillSetFromLibraryContext(context.Background(), skillSetID)
+}
+
+// RemoveSlackbotSkillSetFromLibraryContext removes a skill set from the library with a custom context.
+func (api *Client) RemoveSlackbotSkillSetFromLibraryContext(ctx context.Context, skillSetID string) error {
+	response := &SlackResponse{}
+	values := url.Values{"token": {api.token}, "skill_set_id": {skillSetID}}
+	if err := api.postMethod(ctx, "slackbot.skillSets.library.remove", values, response); err != nil {
+		return err
+	}
+	return response.Err()
+}
+
 // DeleteSlackbotSkillSet deletes a skill set and removes it from every library.
 // The skills in it, their sharing, and separate library entries for them are
 // kept. Only the owner or an admin with permission can delete a set; edit

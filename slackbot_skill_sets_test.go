@@ -291,3 +291,17 @@ func TestSlackbotSkillSetItems(t *testing.T) {
 		})
 	}
 }
+
+func TestAddSlackbotSkillSetToLibrary(t *testing.T) {
+	api := skillTestClient(t, "slackbot.skillSets.library.add", `{"skill_set_id":"F0789IJKL"}`, `{"ok":true}`)
+	require.NoError(t, api.AddSlackbotSkillSetToLibrary("F0789IJKL"))
+	api = skillTestClient(t, "slackbot.skillSets.library.add", `{"skill_set_id":"F0789IJKL"}`, `{"ok":false,"error":"skill_set_not_found"}`)
+	require.EqualError(t, api.AddSlackbotSkillSetToLibraryContext(context.Background(), "F0789IJKL"), "skill_set_not_found")
+}
+
+func TestRemoveSlackbotSkillSetFromLibrary(t *testing.T) {
+	api := skillTestClient(t, "slackbot.skillSets.library.remove", `{"skill_set_id":"F0789IJKL"}`, `{"ok":true}`)
+	require.NoError(t, api.RemoveSlackbotSkillSetFromLibrary("F0789IJKL"))
+	api = skillTestClient(t, "slackbot.skillSets.library.remove", `{"skill_set_id":"F0789IJKL"}`, `{"ok":false,"error":"skill_set_not_found"}`)
+	require.EqualError(t, api.RemoveSlackbotSkillSetFromLibraryContext(context.Background(), "F0789IJKL"), "skill_set_not_found")
+}
