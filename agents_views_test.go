@@ -42,6 +42,15 @@ func TestSetAgentConversationView(t *testing.T) {
 			responseType: AgentViewTypeHTML,
 		},
 		{
+			name: "html from an uploaded file",
+			options: []SetAgentConversationViewOption{
+				SetAgentConversationViewOptionViewKey("reports/coverage.html"),
+				SetAgentConversationViewOptionFileID("F3456789012"),
+			},
+			want:         url.Values{"view_key": {"reports/coverage.html"}, "file_id": {"F3456789012"}},
+			responseType: AgentViewTypeHTML,
+		},
+		{
 			name: "diff singleton without view key",
 			options: []SetAgentConversationViewOption{
 				SetAgentConversationViewOptionType(AgentViewTypeDiff),
