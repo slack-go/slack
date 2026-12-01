@@ -49,6 +49,24 @@ func TestSetAgentConversationProperties(t *testing.T) {
 			want: map[string]string{"code_channel": `{"summary_message":{"message_ts":"1717182000.456789"}}`},
 		},
 		{
+			name: "pr status leaves other properties unchanged",
+			options: []SetAgentConversationPropertiesOption{
+				SetAgentConversationPropertiesOptionCodeChannel(AgentCodeChannelProperties{
+					PRStatus: new(AgentPRStatusDraft),
+				}),
+			},
+			want: map[string]string{"code_channel": `{"pr_status":"draft"}`},
+		},
+		{
+			name: "empty pr status clears it",
+			options: []SetAgentConversationPropertiesOption{
+				SetAgentConversationPropertiesOptionCodeChannel(AgentCodeChannelProperties{
+					PRStatus: new(AgentPRStatus("")),
+				}),
+			},
+			want: map[string]string{"code_channel": `{"pr_status":""}`},
+		},
+		{
 			name: "empty slice clears context bar",
 			options: []SetAgentConversationPropertiesOption{
 				SetAgentConversationPropertiesOptionCodeChannel(AgentCodeChannelProperties{

@@ -64,6 +64,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `session_status` argument, the agent session status after the stream stops. It takes
   the new `AgentSessionStatus` type; the existing `AgentSessionStatus*` constants stay
   untyped strings, so current code that uses them keeps compiling.
+- Add `AgentCodeChannelProperties.PRStatus` to set a code channel's PR status, a rollup
+  of its pull requests, through
+  [`agents.conversations.setProperties`](https://docs.slack.dev/reference/methods/agents.conversations.setProperties),
+  and `AgentCodeChannelInfo.PRStatus` to read it from the channel's properties. The new
+  `AgentPRStatus*` constants are the values Slack accepts. `PRStatus` is a pointer
+  because an empty string clears the status: leave it nil to keep the current one.
 
 ### Changed
 

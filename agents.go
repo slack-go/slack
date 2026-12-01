@@ -225,12 +225,29 @@ type AgentSummaryMessage struct {
 	ThreadTS  string `json:"thread_ts,omitempty"`
 }
 
+// AgentPRStatus is a code channel's PR status, a rollup of all of its pull
+// requests. Slack never sets or changes it.
+type AgentPRStatus string
+
+// PR statuses accepted by agents.conversations.setProperties. Any other value,
+// including a different case, returns invalid_pr_status.
+const (
+	AgentPRStatusOpen    AgentPRStatus = "open"
+	AgentPRStatusDraft   AgentPRStatus = "draft"
+	AgentPRStatusMerged  AgentPRStatus = "merged"
+	AgentPRStatusClosed  AgentPRStatus = "closed"
+	AgentPRStatusBlocked AgentPRStatus = "blocked"
+)
+
 // AgentCodeChannelProperties contains the writable code channel properties.
 type AgentCodeChannelProperties struct {
 	// ContextBarItems replaces the entire context bar (at most five items).
 	// A nil slice leaves it unchanged; a non-nil empty slice clears it.
 	ContextBarItems []AgentContextBarItem `json:"context_bar_items,omitzero"`
 	SummaryMessage  *AgentSummaryMessage  `json:"summary_message,omitempty"`
+	// PRStatus sets the channel's PR status. Nil leaves it unchanged; a pointer
+	// to an empty status clears it.
+	PRStatus *AgentPRStatus `json:"pr_status,omitempty"`
 }
 
 // AgentResourceProperties describes the external resource for an agent session.
@@ -250,8 +267,8 @@ type setAgentConversationPropertiesParams struct {
 // SetAgentConversationPropertiesOption configures a code channel property update.
 type SetAgentConversationPropertiesOption func(*setAgentConversationPropertiesParams)
 
-// SetAgentConversationPropertiesOptionCodeChannel sets the context bar or summary
-// message properties to update. Only provided fields are changed.
+// SetAgentConversationPropertiesOptionCodeChannel sets the context bar, summary
+// message, or PR status properties to update. Only provided fields are changed.
 func SetAgentConversationPropertiesOptionCodeChannel(properties AgentCodeChannelProperties) SetAgentConversationPropertiesOption {
 	return func(params *setAgentConversationPropertiesParams) {
 		params.codeChannel = &properties
@@ -274,8 +291,9 @@ type AgentConversationSetPropertiesResponse struct {
 	ChannelID string `json:"channel_id"`
 }
 
-// SetAgentConversationProperties updates the context bar, summary message, or
-// external resource of a code channel. At least one property must be provided.
+// SetAgentConversationProperties updates the context bar, summary message, PR
+// status, or external resource of a code channel. At least one property must be
+// provided.
 // Use SetAgentSessionStatus and RenameAgentSession to change its status and title.
 //
 // Slack API docs: https://docs.slack.dev/reference/methods/agents.conversations.setProperties
