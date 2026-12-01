@@ -85,6 +85,39 @@ func (api *Client) RequestUserConnectionAuthContext(ctx context.Context, provide
 	return response.Err()
 }
 
+// UserConnectionStatus is a user's connection status with an app.
+type UserConnectionStatus string
+
+// Connection statuses accepted by apps.user.connection.update.
+const (
+	UserConnectionStatusConnected    UserConnectionStatus = "connected"
+	UserConnectionStatusDisconnected UserConnectionStatus = "disconnected"
+)
+
+// UpdateUserConnection reports one user's connection status, including changes
+// made outside Slack. Reporting an unchanged status again is harmless.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/apps.user.connection.update
+func (api *Client) UpdateUserConnection(userID string, status UserConnectionStatus) error {
+	return api.UpdateUserConnectionContext(context.Background(), userID, status)
+}
+
+// UpdateUserConnectionContext reports one user's connection status with a custom context.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/apps.user.connection.update
+func (api *Client) UpdateUserConnectionContext(ctx context.Context, userID string, status UserConnectionStatus) error {
+	values := url.Values{
+		"token":   {api.token},
+		"user_id": {userID},
+		"status":  {string(status)},
+	}
+	response := &SlackResponse{}
+	if err := api.postMethod(ctx, "apps.user.connection.update", values, response); err != nil {
+		return err
+	}
+	return response.Err()
+}
+
 // UserConnectionFailure reports a user whose connection status could not be updated.
 type UserConnectionFailure struct {
 	UserID string `json:"user_id"`

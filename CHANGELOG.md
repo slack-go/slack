@@ -77,6 +77,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `SetAgentConversationViewOptionFileID` to attach an HTML file the bot uploaded as
   an `html` view instead of sending its content. Your app owns that file, so delete it
   after removing the view.
+- Add `UpdateUserConnection` and its `Context` variant to report one user's connection
+  status, including changes made outside Slack, via
+  [`apps.user.connection.update`](https://docs.slack.dev/reference/methods/apps.user.connection.update).
+  It takes the new `UserConnectionStatus` type, with `UserConnectionStatusConnected` and
+  `UserConnectionStatusDisconnected`.
 
 ### Changed
 
