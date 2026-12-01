@@ -12,8 +12,9 @@ const (
 	AgentViewTypeDiff     = "diff"
 	AgentViewTypeBlockKit = "block_kit"
 	AgentViewTypeCanvas   = "canvas"
-	// AgentViewTypePullRequest is documented by Slack, but has been observed to
-	// return invalid_view_type. Use a diff view when the server rejects it.
+	// AgentViewTypePullRequest shows a GitHub pull request as a PR tab. Until the
+	// Slack Code GitHub App is approved for the repository, Slack saves the view
+	// and returns the github_not_connected warning.
 	AgentViewTypePullRequest = "pull_request"
 )
 
@@ -44,8 +45,10 @@ func SetAgentConversationViewOptionType(viewType string) SetAgentConversationVie
 }
 
 // SetAgentConversationViewOptionViewKey sets the stable identity used to create
-// or update the same view. It is required for html, block_kit, and canvas views,
-// and ignored for diff views, which are unique within a channel.
+// or update the same view. It is required for html, block_kit, and pull_request
+// views and ignored for canvas views. A diff view with a key gets its own tab;
+// without one, it fills the channel's Code tab. Keys are unique only within a
+// view type.
 func SetAgentConversationViewOptionViewKey(viewKey string) SetAgentConversationViewOption {
 	return func(params *setAgentConversationViewParams) {
 		params.values.Set("view_key", viewKey)
@@ -91,21 +94,26 @@ func SetAgentConversationViewOptionAgentContentHash(hash string) SetAgentConvers
 	}
 }
 
-// SetAgentConversationViewOptionPRURL sets the URL for a pull_request view.
+// SetAgentConversationViewOptionPRURL sets the github.com pull request URL for a
+// pull_request view.
 func SetAgentConversationViewOptionPRURL(prURL string) SetAgentConversationViewOption {
 	return func(params *setAgentConversationViewParams) {
 		params.values.Set("pr_url", prURL)
 	}
 }
 
-// SetAgentConversationViewOptionBaseBranch sets the base branch label of a diff view.
+// SetAgentConversationViewOptionBaseBranch sets the base branch label of a diff
+// view. Without a view key, it sets the channel's base branch. With one, it is
+// stored on that diff only, and an empty string clears it.
 func SetAgentConversationViewOptionBaseBranch(branch string) SetAgentConversationViewOption {
 	return func(params *setAgentConversationViewParams) {
 		params.values.Set("base_branch", branch)
 	}
 }
 
-// SetAgentConversationViewOptionHeadBranch sets the head branch label of a diff view.
+// SetAgentConversationViewOptionHeadBranch sets the head branch label of a diff
+// view. Without a view key, it sets the channel's head branch. With one, it is
+// stored on that diff only, and an empty string clears it.
 func SetAgentConversationViewOptionHeadBranch(branch string) SetAgentConversationViewOption {
 	return func(params *setAgentConversationViewParams) {
 		params.values.Set("head_branch", branch)
@@ -150,7 +158,8 @@ type AgentConversationSetViewResponse struct {
 
 // SetAgentConversationView creates or updates a view in a code channel.
 // HTML and diff views require content; block_kit views require blocks; canvas
-// views require a canvas ID; pull_request views require a pull request URL.
+// views require a canvas ID; pull_request views require a pull request URL and
+// a view key.
 //
 // Slack API docs: https://docs.slack.dev/reference/methods/agents.conversations.setView
 func (api *Client) SetAgentConversationView(channelID string, options ...SetAgentConversationViewOption) (*AgentConversationSetViewResponse, error) {
@@ -292,6 +301,8 @@ type AgentConversationRemoveViewResponse struct {
 // RemoveAgentConversationView removes a view's channel tab and channel properties.
 // Slack also deletes the backing content file for html, diff, and block_kit views.
 // Provide exactly one of the ViewKey or ViewID options to identify the view.
+// When views of different types share the key, Slack returns ambiguous_view_key
+// and removes nothing; use the ViewID option instead.
 //
 // Slack API docs: https://docs.slack.dev/reference/methods/agents.conversations.removeView
 func (api *Client) RemoveAgentConversationView(channelID string, options ...RemoveAgentConversationViewOption) (*AgentConversationRemoveViewResponse, error) {
