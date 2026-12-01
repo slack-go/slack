@@ -207,3 +207,50 @@ func TestDeleteSlackbotSkillSet(t *testing.T) {
 	api = skillTestClient(t, "slackbot.skillSets.delete", `{"skill_set_id":"F0789IJKL"}`, `{"ok":false,"error":"skill_set_not_found"}`)
 	require.EqualError(t, api.DeleteSlackbotSkillSetContext(context.Background(), "F0789IJKL"), "skill_set_not_found")
 }
+
+func TestListSlackbotSkillSets(t *testing.T) {
+	// The slackbot.skillSets.list reference example.
+	api := skillTestClient(t, "slackbot.skillSets.list", `{"filter":"editable","cursor":"next","limit":0}`, `{
+  "ok": true,
+  "skill_sets": [
+    {
+      "id": "F0789IJKL",
+      "display_name": "Sales toolkit",
+      "description": "Skills for preparing customer calls and following up on deals.",
+      "access": "write",
+      "is_in_library": true,
+      "skill_count": 2,
+      "creator_id": "U0123ABCD",
+      "date_created": 1790000000,
+      "date_updated": 1790100000,
+      "permalink": "https://example.slack.com/docs/T0123ABCD/F0789IJKL"
+    }
+  ],
+  "response_metadata": {
+    "next_cursor": "dGVhbTpDMDYxRkE1UEI="
+  }
+}`)
+	response, err := api.ListSlackbotSkillSets(nil,
+		ListSlackbotSkillSetsOptionFilter("owned"), ListSlackbotSkillSetsOptionFilter("editable"),
+		ListSlackbotSkillSetsOptionCursor("next"), ListSlackbotSkillSetsOptionLimit(0))
+	require.NoError(t, err)
+	assert.Equal(t, []SlackbotSkillSet{{
+		ID:          "F0789IJKL",
+		DisplayName: "Sales toolkit",
+		Description: "Skills for preparing customer calls and following up on deals.",
+		Access:      "write",
+		IsInLibrary: true,
+		SkillCount:  2,
+		CreatorID:   "U0123ABCD",
+		DateCreated: 1790000000,
+		DateUpdated: 1790100000,
+		Permalink:   "https://example.slack.com/docs/T0123ABCD/F0789IJKL",
+	}}, response.SkillSets)
+	assert.Equal(t, "dGVhbTpDMDYxRkE1UEI=", response.ResponseMetadata.Cursor)
+
+	api = skillTestClient(t, "slackbot.skillSets.list", `{}`, `{"ok":true,"skill_sets":[],"response_metadata":{"next_cursor":"continue"}}`)
+	response, err = api.ListSlackbotSkillSets()
+	require.NoError(t, err)
+	assert.Empty(t, response.SkillSets)
+	assert.Equal(t, "continue", response.ResponseMetadata.Cursor, "an empty page can still have a next page")
+}

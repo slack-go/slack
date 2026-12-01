@@ -3,6 +3,7 @@ package slack
 import (
 	"context"
 	"net/url"
+	"strconv"
 )
 
 // SlackbotSkillSet describes a collection of canvas skills that people add to
@@ -141,6 +142,61 @@ func (api *Client) UpdateSlackbotSkillSetContext(ctx context.Context, skillSetID
 	}
 	response := &SlackbotSkillSetResponse{}
 	if err := api.postMethod(ctx, "slackbot.skillSets.update", params.values, response); err != nil {
+		return nil, err
+	}
+	return response, response.Err()
+}
+
+// ListSlackbotSkillSetsResponse is one page of skill sets, without their skills.
+// Continue using ResponseMetadata.Cursor even if SkillSets is empty.
+type ListSlackbotSkillSetsResponse struct {
+	SlackResponse
+	SkillSets []SlackbotSkillSet `json:"skill_sets"`
+}
+
+type listSlackbotSkillSetsParams struct{ values url.Values }
+
+// ListSlackbotSkillSetsOption configures a skill set listing. Omitted values use Slack's defaults.
+type ListSlackbotSkillSetsOption func(*listSlackbotSkillSetsParams)
+
+// ListSlackbotSkillSetsOptionFilter selects library (default), owned, editable,
+// or accessible. All but library use search, so new sets and sharing changes
+// can take time to appear.
+func ListSlackbotSkillSetsOptionFilter(filter string) ListSlackbotSkillSetsOption {
+	return func(p *listSlackbotSkillSetsParams) { p.values.Set("filter", filter) }
+}
+
+// ListSlackbotSkillSetsOptionCursor continues a listing with the same filter.
+func ListSlackbotSkillSetsOptionCursor(cursor string) ListSlackbotSkillSetsOption {
+	return func(p *listSlackbotSkillSetsParams) { p.values.Set("cursor", cursor) }
+}
+
+// ListSlackbotSkillSetsOptionLimit sets the page size. Slack defaults to 100;
+// fewer results may be returned even when more remain.
+func ListSlackbotSkillSetsOptionLimit(limit int) ListSlackbotSkillSetsOption {
+	return func(p *listSlackbotSkillSetsParams) { p.values.Set("limit", strconv.Itoa(limit)) }
+}
+
+// ListSlackbotSkillSets lists skill sets from the caller's point of view. Admin
+// roles don't bypass file access. Pagination is explicit, no sort order is
+// guaranteed, and a page can be empty yet have a next cursor. Use
+// GetSlackbotSkillSetInfo to fetch the skills in a set. Requires skills:read.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.list
+func (api *Client) ListSlackbotSkillSets(options ...ListSlackbotSkillSetsOption) (*ListSlackbotSkillSetsResponse, error) {
+	return api.ListSlackbotSkillSetsContext(context.Background(), options...)
+}
+
+// ListSlackbotSkillSetsContext lists one page of skill sets with a custom context.
+func (api *Client) ListSlackbotSkillSetsContext(ctx context.Context, options ...ListSlackbotSkillSetsOption) (*ListSlackbotSkillSetsResponse, error) {
+	params := listSlackbotSkillSetsParams{values: url.Values{"token": {api.token}}}
+	for _, option := range options {
+		if option != nil {
+			option(&params)
+		}
+	}
+	response := &ListSlackbotSkillSetsResponse{}
+	if err := api.postMethod(ctx, "slackbot.skillSets.list", params.values, response); err != nil {
 		return nil, err
 	}
 	return response, response.Err()
