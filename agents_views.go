@@ -12,6 +12,7 @@ const (
 	AgentViewTypeDiff     = "diff"
 	AgentViewTypeBlockKit = "block_kit"
 	AgentViewTypeCanvas   = "canvas"
+	AgentViewTypeList     = "list"
 	// AgentViewTypePullRequest shows a GitHub pull request as a PR tab. Until the
 	// Slack Code GitHub App is approved for the repository, Slack saves the view
 	// and returns the github_not_connected warning.
@@ -46,9 +47,9 @@ func SetAgentConversationViewOptionType(viewType string) SetAgentConversationVie
 
 // SetAgentConversationViewOptionViewKey sets the stable identity used to create
 // or update the same view. It is required for html, block_kit, and pull_request
-// views and ignored for canvas views. A diff view with a key gets its own tab;
-// without one, it fills the channel's Code tab. Keys are unique only within a
-// view type.
+// views and ignored for canvas and list views. A diff view with a key gets its
+// own tab; without one, it fills the channel's Code tab. Keys are unique only
+// within a view type.
 func SetAgentConversationViewOptionViewKey(viewKey string) SetAgentConversationViewOption {
 	return func(params *setAgentConversationViewParams) {
 		params.values.Set("view_key", viewKey)
@@ -79,10 +80,18 @@ func SetAgentConversationViewOptionCanvasID(canvasID string) SetAgentConversatio
 }
 
 // SetAgentConversationViewOptionAccessLevel sets the channel's access to a canvas
-// view: read, write, or comment. Slack defaults to write.
+// or list view: read, write, or comment. Slack defaults to write.
 func SetAgentConversationViewOptionAccessLevel(accessLevel string) SetAgentConversationViewOption {
 	return func(params *setAgentConversationViewParams) {
 		params.values.Set("access_level", accessLevel)
+	}
+}
+
+// SetAgentConversationViewOptionListID sets the Slack List to attach as a view.
+// The list must be one the agent created or one already shared in the channel.
+func SetAgentConversationViewOptionListID(listID string) SetAgentConversationViewOption {
+	return func(params *setAgentConversationViewParams) {
+		params.values.Set("list_id", listID)
 	}
 }
 
@@ -158,8 +167,8 @@ type AgentConversationSetViewResponse struct {
 
 // SetAgentConversationView creates or updates a view in a code channel.
 // HTML and diff views require content; block_kit views require blocks; canvas
-// views require a canvas ID; pull_request views require a pull request URL and
-// a view key.
+// views require a canvas ID; list views require a list ID; pull_request views
+// require a pull request URL and a view key.
 //
 // Slack API docs: https://docs.slack.dev/reference/methods/agents.conversations.setView
 func (api *Client) SetAgentConversationView(channelID string, options ...SetAgentConversationViewOption) (*AgentConversationSetViewResponse, error) {

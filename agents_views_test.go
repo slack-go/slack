@@ -101,6 +101,20 @@ func TestSetAgentConversationView(t *testing.T) {
 			responseType: AgentViewTypeCanvas,
 		},
 		{
+			name: "list with name and access",
+			options: []SetAgentConversationViewOption{
+				SetAgentConversationViewOptionType(AgentViewTypeList),
+				SetAgentConversationViewOptionListID("F2345678901"),
+				SetAgentConversationViewOptionName("Launch checklist"),
+				SetAgentConversationViewOptionAccessLevel("read"),
+			},
+			want: url.Values{
+				"type": {"list"}, "list_id": {"F2345678901"}, "name": {"Launch checklist"},
+				"access_level": {"read"},
+			},
+			responseType: AgentViewTypeList,
+		},
+		{
 			name: "pull request",
 			options: []SetAgentConversationViewOption{
 				SetAgentConversationViewOptionType(AgentViewTypePullRequest),

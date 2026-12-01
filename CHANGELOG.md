@@ -70,6 +70,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `AgentCodeChannelInfo.PRStatus` to read it from the channel's properties. The new
   `AgentPRStatus*` constants are the values Slack accepts. `PRStatus` is a pointer
   because an empty string clears the status: leave it nil to keep the current one.
+- Add `AgentViewTypeList` and `SetAgentConversationViewOptionListID` to pin a Slack List
+  as a code channel tab through
+  [`agents.conversations.setView`](https://docs.slack.dev/reference/methods/agents.conversations.setView).
+  `SetAgentConversationViewOptionAccessLevel` also applies to list views.
 
 ### Changed
 
