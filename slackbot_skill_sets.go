@@ -1,0 +1,168 @@
+package slack
+
+import (
+	"context"
+	"net/url"
+)
+
+// SlackbotSkillSet describes a collection of canvas skills that people add to
+// their library together. Access is the caller's access to the set. SkillCount
+// includes skills the caller can't see. Dates are Unix seconds.
+type SlackbotSkillSet struct {
+	ID          string `json:"id"`
+	DisplayName string `json:"display_name"`
+	Description string `json:"description"`
+	Access      string `json:"access"`
+	IsInLibrary bool   `json:"is_in_library"`
+	SkillCount  int    `json:"skill_count"`
+	CreatorID   string `json:"creator_id"`
+	DateCreated int64  `json:"date_created"`
+	DateUpdated int64  `json:"date_updated"`
+	Permalink   string `json:"permalink"`
+}
+
+// SlackbotSkillSetResponse is returned by skill set create and update calls.
+type SlackbotSkillSetResponse struct {
+	SlackResponse
+	SkillSet SlackbotSkillSet `json:"skill_set,omitzero"`
+}
+
+type createSlackbotSkillSetParams struct{ values url.Values }
+
+// CreateSlackbotSkillSetOption configures an optional skill set creation argument.
+type CreateSlackbotSkillSetOption func(*createSlackbotSkillSetParams)
+
+// CreateSlackbotSkillSetOptionDescription says what the skill set is for
+// (2,000 characters maximum).
+func CreateSlackbotSkillSetOptionDescription(description string) CreateSlackbotSkillSetOption {
+	return func(p *createSlackbotSkillSetParams) { p.values.Set("description", description) }
+}
+
+// CreateSlackbotSkillSet creates an empty, private skill set owned by the caller
+// and attempts to add it to the caller's library. If SkillSet.IsInLibrary is
+// false, call AddSlackbotSkillSetToLibrary instead of creating another set.
+// Display names are not unique and have a 255-character limit. This is not an
+// upsert, and a failed call may still have created the set: retain SkillSet.ID
+// for future updates. Requires skills:write.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.create
+func (api *Client) CreateSlackbotSkillSet(displayName string, options ...CreateSlackbotSkillSetOption) (*SlackbotSkillSetResponse, error) {
+	return api.CreateSlackbotSkillSetContext(context.Background(), displayName, options...)
+}
+
+// CreateSlackbotSkillSetContext creates a skill set with a custom context.
+func (api *Client) CreateSlackbotSkillSetContext(ctx context.Context, displayName string, options ...CreateSlackbotSkillSetOption) (*SlackbotSkillSetResponse, error) {
+	params := createSlackbotSkillSetParams{values: url.Values{
+		"token": {api.token}, "display_name": {displayName},
+	}}
+	for _, option := range options {
+		if option != nil {
+			option(&params)
+		}
+	}
+	response := &SlackbotSkillSetResponse{}
+	if err := api.postMethod(ctx, "slackbot.skillSets.create", params.values, response); err != nil {
+		return nil, err
+	}
+	return response, response.Err()
+}
+
+// SlackbotSkillSetItem is a skill in a skill set. Skill is nil when the caller
+// can't see the skill or it is no longer available; it still counts toward
+// SkillCount. Skill.Instructions is always nil here.
+type SlackbotSkillSetItem struct {
+	SkillID string         `json:"skill_id"`
+	Skill   *SlackbotSkill `json:"skill"`
+}
+
+// SlackbotSkillSetInfoResponse is a skill set and its skills in display order,
+// which isn't the order Slackbot runs them in.
+type SlackbotSkillSetInfoResponse struct {
+	SlackResponse
+	SkillSet SlackbotSkillSet       `json:"skill_set,omitzero"`
+	Items    []SlackbotSkillSetItem `json:"items"`
+}
+
+// GetSlackbotSkillSetInfo returns a skill set and the skills in it. The caller
+// needs access to the set, even as an admin. Use GetSlackbotSkillInfo to fetch a
+// skill's instructions. Requires skills:read.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.info
+func (api *Client) GetSlackbotSkillSetInfo(skillSetID string) (*SlackbotSkillSetInfoResponse, error) {
+	return api.GetSlackbotSkillSetInfoContext(context.Background(), skillSetID)
+}
+
+// GetSlackbotSkillSetInfoContext fetches a skill set with a custom context.
+func (api *Client) GetSlackbotSkillSetInfoContext(ctx context.Context, skillSetID string) (*SlackbotSkillSetInfoResponse, error) {
+	response := &SlackbotSkillSetInfoResponse{}
+	values := url.Values{"token": {api.token}, "skill_set_id": {skillSetID}}
+	if err := api.postMethod(ctx, "slackbot.skillSets.info", values, response); err != nil {
+		return nil, err
+	}
+	return response, response.Err()
+}
+
+type updateSlackbotSkillSetParams struct{ values url.Values }
+
+// UpdateSlackbotSkillSetOption changes an explicitly supplied field; omitted
+// fields are left unchanged. Empty strings are sent, not omitted.
+type UpdateSlackbotSkillSetOption func(*updateSlackbotSkillSetParams)
+
+// UpdateSlackbotSkillSetOptionDisplayName changes the label (1 to 255 characters).
+func UpdateSlackbotSkillSetOptionDisplayName(name string) UpdateSlackbotSkillSetOption {
+	return func(p *updateSlackbotSkillSetParams) { p.values.Set("display_name", name) }
+}
+
+// UpdateSlackbotSkillSetOptionDescription sets the description, or clears it
+// with "" (2,000 characters maximum).
+func UpdateSlackbotSkillSetOptionDescription(description string) UpdateSlackbotSkillSetOption {
+	return func(p *updateSlackbotSkillSetParams) { p.values.Set("description", description) }
+}
+
+// UpdateSlackbotSkillSet changes a skill set's display name or description. The
+// caller needs edit access, not ownership. A conflicting edit can return
+// skill_set_update_failed; read the set with GetSlackbotSkillSetInfo before
+// retrying. Requires skills:write.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.update
+func (api *Client) UpdateSlackbotSkillSet(skillSetID string, options ...UpdateSlackbotSkillSetOption) (*SlackbotSkillSetResponse, error) {
+	return api.UpdateSlackbotSkillSetContext(context.Background(), skillSetID, options...)
+}
+
+// UpdateSlackbotSkillSetContext updates a skill set with a custom context.
+func (api *Client) UpdateSlackbotSkillSetContext(ctx context.Context, skillSetID string, options ...UpdateSlackbotSkillSetOption) (*SlackbotSkillSetResponse, error) {
+	params := updateSlackbotSkillSetParams{values: url.Values{
+		"token": {api.token}, "skill_set_id": {skillSetID},
+	}}
+	for _, option := range options {
+		if option != nil {
+			option(&params)
+		}
+	}
+	response := &SlackbotSkillSetResponse{}
+	if err := api.postMethod(ctx, "slackbot.skillSets.update", params.values, response); err != nil {
+		return nil, err
+	}
+	return response, response.Err()
+}
+
+// DeleteSlackbotSkillSet deletes a skill set and removes it from every library.
+// The skills in it, their sharing, and separate library entries for them are
+// kept. Only the owner or an admin with permission can delete a set; edit
+// access isn't enough. After skill_set_delete_failed the set may already be
+// gone, so a retry can return skill_set_not_found. Requires skills:write.
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/slackbot.skillSets.delete
+func (api *Client) DeleteSlackbotSkillSet(skillSetID string) error {
+	return api.DeleteSlackbotSkillSetContext(context.Background(), skillSetID)
+}
+
+// DeleteSlackbotSkillSetContext deletes a skill set with a custom context.
+func (api *Client) DeleteSlackbotSkillSetContext(ctx context.Context, skillSetID string) error {
+	response := &SlackResponse{}
+	values := url.Values{"token": {api.token}, "skill_set_id": {skillSetID}}
+	if err := api.postMethod(ctx, "slackbot.skillSets.delete", values, response); err != nil {
+		return err
+	}
+	return response.Err()
+}
