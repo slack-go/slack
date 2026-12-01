@@ -64,6 +64,16 @@ func SetAgentConversationViewOptionContent(content string) SetAgentConversationV
 	}
 }
 
+// SetAgentConversationViewOptionFileID attaches an HTML file the bot uploaded as
+// an html view, instead of sending its content. It can't be combined with content
+// or a CSP. Your app owns the file: to change the view, upload a new file and call
+// again with the same view key, and delete the file after removing the view.
+func SetAgentConversationViewOptionFileID(fileID string) SetAgentConversationViewOption {
+	return func(params *setAgentConversationViewParams) {
+		params.values.Set("file_id", fileID)
+	}
+}
+
 // SetAgentConversationViewOptionBlocks sets the blocks for a block_kit view.
 // Calling it without blocks sends an empty array.
 func SetAgentConversationViewOptionBlocks(blocks ...Block) SetAgentConversationViewOption {
@@ -166,9 +176,9 @@ type AgentConversationSetViewResponse struct {
 }
 
 // SetAgentConversationView creates or updates a view in a code channel.
-// HTML and diff views require content; block_kit views require blocks; canvas
-// views require a canvas ID; list views require a list ID; pull_request views
-// require a pull request URL and a view key.
+// HTML views require content or a file ID; diff views require content; block_kit
+// views require blocks; canvas views require a canvas ID; list views require a
+// list ID; pull_request views require a pull request URL and a view key.
 //
 // Slack API docs: https://docs.slack.dev/reference/methods/agents.conversations.setView
 func (api *Client) SetAgentConversationView(channelID string, options ...SetAgentConversationViewOption) (*AgentConversationSetViewResponse, error) {
@@ -308,7 +318,8 @@ type AgentConversationRemoveViewResponse struct {
 }
 
 // RemoveAgentConversationView removes a view's channel tab and channel properties.
-// Slack also deletes the backing content file for html, diff, and block_kit views.
+// Slack also deletes the backing content file for html, diff, and block_kit views,
+// except an html view attached by file ID, whose file your app deletes.
 // Provide exactly one of the ViewKey or ViewID options to identify the view.
 // When views of different types share the key, Slack returns ambiguous_view_key
 // and removes nothing; use the ViewID option instead.

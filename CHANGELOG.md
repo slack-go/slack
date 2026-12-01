@@ -74,6 +74,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as a code channel tab through
   [`agents.conversations.setView`](https://docs.slack.dev/reference/methods/agents.conversations.setView).
   `SetAgentConversationViewOptionAccessLevel` also applies to list views.
+- Add `SetAgentConversationViewOptionFileID` to attach an HTML file the bot uploaded as
+  an `html` view instead of sending its content. Your app owns that file, so delete it
+  after removing the view.
 
 ### Changed
 
