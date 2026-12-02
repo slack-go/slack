@@ -26,6 +26,7 @@ func TestGetConversationInfoAgentProperties(t *testing.T) {
 				{"key":"capture-test","label":"Test action","item_type":"action","bot_user_id":"U123ABC456"}
 			],
 			"summary_message":{"message_ts":"1717182000.456789","thread_ts":"1717171717.123456"},
+			"pr_status":"open",
 			"agent_session_views":[
 				{"view_id":"Ct1234567890","type":"block_kit","view_key":"review/status","name":"Status","content_version":1,"date_added":1793197616,"date_updated":1793197616,"file_id":"F1234567890","owner_bot_user_id":"U123ABC456"},
 				{"view_id":"code","type":"diff","content_version":1,"date_added":1793197642,"date_updated":1793197642,"file_id":"F2345678901"},
@@ -60,6 +61,7 @@ func TestGetConversationInfoAgentProperties(t *testing.T) {
 		{AgentContextBarItem: AgentContextBarItem{Key: "capture-test", Label: "Test action", ItemType: "action"}, BotUserID: "U123ABC456"},
 	}, code.ContextBarItems)
 	assert.Equal(t, &AgentSummaryMessage{MessageTS: "1717182000.456789", ThreadTS: "1717171717.123456"}, code.SummaryMessage)
+	assert.Equal(t, AgentPRStatusOpen, code.PRStatus)
 	assert.Equal(t, []AgentCodeChannelView{
 		{AgentConversationSessionView: AgentConversationSessionView{ViewID: "Ct1234567890", Type: AgentViewTypeBlockKit, ViewKey: "review/status", Name: "Status", ContentVersion: 1, DateAdded: 1793197616, FileID: "F1234567890", OwnerBotUserID: "U123ABC456"}, DateUpdated: 1793197616},
 		{AgentConversationSessionView: AgentConversationSessionView{ViewID: "code", Type: AgentViewTypeDiff, ContentVersion: 1, DateAdded: 1793197642, FileID: "F2345678901"}, DateUpdated: 1793197642},
