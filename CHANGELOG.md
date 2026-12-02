@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `ListRemoteFiles` and `ListRemoteFilesContext` now also return the next page's cursor,
 > so calls that assign two results no longer compile.
 >
+> `slack.AssistantSearchContextMessageContext.Before` and `.After` now hold
+> `slack.AssistantSearchContextSurroundingMessage`.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -44,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `GetAssistantSearchInfo` and its `Context` variant to check whether a team has
   semantic search enabled, via
   [`assistant.search.info`](https://docs.slack.dev/reference/methods/assistant.search.info).
+- Add `AuthorEmail` to `AssistantSearchContextMessage` and
+  `AssistantSearchContextSurroundingMessage` for the `author_email` key that
+  `assistant.search.context` returns on message results and their context messages.
+  Slack's reference doesn't document it; it's in live responses.
 - Add `AppHome.AgentTasksEnabled` for the
   [app manifest](https://docs.slack.dev/reference/app-manifest)
   `features.app_home.agent_tasks_enabled` key, which controls the Tasks tab for apps using
@@ -132,6 +139,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `files, err := api.ListRemoteFiles(params)` with
   `files, nextCursor, err := api.ListRemoteFiles(params)`, and pass `nextCursor` as
   `params.Cursor` to fetch the next page.
+- **Breaking:** `slack.AssistantSearchContextMessageContext.Before` and `.After` now hold
+  `slack.AssistantSearchContextSurroundingMessage` instead of
+  `slack.AssistantSearchContextMessage`. Context messages from `SearchAssistantContext`
+  decoded with empty text, user ID, and timestamp because the type didn't match
+  Slack's payload. Replace `Content` with `Text`, `AuthorUserID` with `UserID`, and
+  `MessageTS` with `TS`; `AuthorName` and `Blocks` are unchanged. `TeamID`, `ChannelID`,
+  `ChannelName`, `IsAuthorBot`, `Permalink`, and `ContextMessages` are gone from context
+  entries because Slack never sent them there.
 
 ### Deprecated
 
