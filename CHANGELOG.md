@@ -82,6 +82,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [`apps.user.connection.update`](https://docs.slack.dev/reference/methods/apps.user.connection.update).
   It takes the new `UserConnectionStatus` type, with `UserConnectionStatusConnected` and
   `UserConnectionStatusDisconnected`.
+- Group Slackbot skills into
+  [skill sets](https://docs.slack.dev/ai/slackbot-skills#skill-sets) with all nine
+  `slackbot.skillSets.*` methods: `CreateSlackbotSkillSet`, `GetSlackbotSkillSetInfo`,
+  `UpdateSlackbotSkillSet`, `DeleteSlackbotSkillSet`, `ListSlackbotSkillSets`,
+  `AddSlackbotSkillsToSkillSet`, `RemoveSlackbotSkillsFromSkillSet`,
+  `AddSlackbotSkillSetToLibrary`, and `RemoveSlackbotSkillSetFromLibrary`, each with a
+  `Context` variant. `GetSlackbotSkillSetInfo` returns each item's skill as a
+  `*SlackbotSkill`, nil when the caller can't see it. On `failed_for_some_skills`, the
+  items methods return the per-skill errors in `FailedSkills` alongside the error.
 
 ### Changed
 
