@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `GetAssistantSearchInfo` and its `Context` variant to check whether a team has
   semantic search enabled, via
   [`assistant.search.info`](https://docs.slack.dev/reference/methods/assistant.search.info).
+- Add `AuthorEmail` to `AssistantSearchContextMessage` and
+  `AssistantSearchContextSurroundingMessage` for the `author_email` key that
+  `assistant.search.context` returns on message results and their context messages.
+  Slack's reference doesn't document it; it's in live responses.
 - Add `AppHome.AgentTasksEnabled` for the
   [app manifest](https://docs.slack.dev/reference/app-manifest)
   `features.app_home.agent_tasks_enabled` key, which controls the Tasks tab for apps using
