@@ -182,6 +182,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   requests that use the response-header callback.
 - Invoke the configured warning and response-header callbacks for
   `conversations.create`, `conversations.info`, and `conversations.leave`.
+- Deliver warnings and response headers for chat Web API calls, multipart Web API
+  uploads, and Audit Logs.
 
 ## [0.36.0] - 2026-11-14
 
