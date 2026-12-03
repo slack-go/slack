@@ -1222,7 +1222,7 @@ func TestGetAllConversationsHandlesRateLimit(t *testing.T) {
 		conversations, err := api.GetAllConversations()
 		require.NoError(t, err)
 		require.Len(t, conversations, 3)
-		// The API waits for Retry-After twice between the three pages.
+		// GetAllConversations waits out the 1s Retry-After twice between the three pages.
 		assert.Equal(t, 2*time.Second, time.Since(start))
 		for i, want := range []string{"C000", "C001", "C002"} {
 			assert.Equal(t, want, conversations[i].ID)

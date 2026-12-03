@@ -195,7 +195,7 @@ func TestRetryExhausted429ResponseBodyReadable(t *testing.T) {
 }
 
 // TestRetryExhausted429ReturnsError verifies that when 429 retries are exhausted (with Retry-After
-// set) we return *RateLimitedError and the server was called MaxRetries+1 times.
+// set) we return *RateLimitedError and the handler was called MaxRetries+1 times.
 func TestRetryExhausted429ReturnsError(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -784,7 +784,8 @@ func (c *countAndRespondClient) Do(req *http.Request) (*http.Response, error) {
 	}, nil
 }
 
-// retryCountThenSuccessClient returns 429 for the first needFail Do calls, then 200.
+// retryCountThenSuccessClient returns 429 for the first needFail Do calls, with Retry-After
+// set to retryAfter when non-empty, then a JSON 200.
 type retryCountThenSuccessClient struct {
 	needFail   int32
 	retryAfter string
