@@ -121,13 +121,18 @@ func TestRTMGoodbye(t *testing.T) {
 func TestRTMDeadConnection(t *testing.T) {
 	var connections atomic.Int32
 	server := slacktest.NewTestServer(func(c slacktest.Customize) {
-		c.Handle("/ws", slacktest.Websocket(func(conn *websocket.Conn) {
-			if connections.Add(1) == 1 {
-				return // Close the first connection immediately after the handshake.
-			}
-			// Keep the replacement open until the client disconnects.
-			_, _, _ = conn.ReadMessage()
-		}))
+		c.Handle("/ws", func(w http.ResponseWriter, r *http.Request) {
+			// Count before the handshake: the client can connect and stop before a
+			// callback that runs after the handshake gets to count.
+			first := connections.Add(1) == 1
+			slacktest.Websocket(func(conn *websocket.Conn) {
+				if first {
+					return // Close the first connection immediately after the handshake.
+				}
+				// Keep the replacement open until the client disconnects.
+				_, _, _ = conn.ReadMessage()
+			})(w, r)
+		})
 	})
 	server.Start()
 	t.Cleanup(server.Stop)
