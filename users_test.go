@@ -19,6 +19,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -818,6 +819,39 @@ func TestUserProfileCustomFieldsUnmarshalJSON(t *testing.T) {
 	}
 }
 
+func TestUserProfileCustomFieldsUnmarshalJSONReusedValue(t *testing.T) {
+	old := map[string]UserProfileCustomField{"Xxxxxx": {Value: "old"}}
+	for _, test := range []struct {
+		name    string
+		input   string
+		want    map[string]UserProfileCustomField
+		wantErr bool
+	}{
+		{"object replaces", `{"Yyyyyy":{"value":"new","alt":""}}`, map[string]UserProfileCustomField{"Yyyyyy": {Value: "new"}}, false},
+		{"empty array clears", `[]`, nil, false},
+		{"null clears", `null`, nil, false},
+		{"error keeps previous", `{"Yyyyyy":{"value":42}}`, old, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var fields UserProfileCustomFields
+			require.NoError(t, json.Unmarshal([]byte(`{"Xxxxxx":{"value":"old","alt":""}}`), &fields))
+			previous := fields.ToMap()
+
+			err := json.Unmarshal([]byte(test.input), &fields)
+			if test.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, len(test.want), fields.Len())
+			for k, v := range test.want {
+				assert.Equal(t, v, fields.ToMap()[k])
+			}
+			assert.Equal(t, old, previous, "decoding changed a map returned before the decode")
+		})
+	}
+}
+
 func TestUserProfileCustomFieldsMarshalJSON(t *testing.T) {
 	fields := UserProfileCustomFields{}
 	b, err := json.Marshal(fields)
@@ -866,26 +900,20 @@ func TestUserProfileCustomFieldsSetMap(t *testing.T) {
 }
 
 func TestGetUsersHandlesRateLimit(t *testing.T) {
-	http.DefaultServeMux = new(http.ServeMux)
-	http.HandleFunc("/users.list", getUserPagesWithRateLimitErrors(4))
+	synctest.Test(t, func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/users.list", getUserPagesWithRateLimitErrors(4))
+		api := New(validToken, OptionHTTPClient(handlerTestClient(mux.ServeHTTP)))
 
-	once.Do(startServer)
-	api := New("testing-token", OptionAPIURL("http://"+serverAddr+"/"))
-
-	users, err := api.GetUsers()
-	if err != nil {
-		t.Errorf("Unexpected error: %s", err)
-		return
-	}
-
-	if !reflect.DeepEqual([]User{
-		getTestUserWithId("U000"),
-		getTestUserWithId("U001"),
-		getTestUserWithId("U002"),
-		getTestUserWithId("U003"),
-	}, users) {
-		t.Fatal(ErrIncorrectResponse)
-	}
+		users, err := api.GetUsers()
+		require.NoError(t, err)
+		assert.Equal(t, []User{
+			getTestUserWithId("U000"),
+			getTestUserWithId("U001"),
+			getTestUserWithId("U002"),
+			getTestUserWithId("U003"),
+		}, users)
+	})
 }
 
 func TestUserUnmarshalJSON(t *testing.T) {
