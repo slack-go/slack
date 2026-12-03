@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `slack.AssistantSearchContextMessageContext.Before` and `.After` now hold
 > `slack.AssistantSearchContextSurroundingMessage`.
 >
+> `slackevents.SharedChannelInviteRequestedEvent` drops its flat channel fields and
+> `EventType` for `Type` and `Channel`, and its `Actor` is now a
+> `*slackevents.SlackEventUser`. The `slackevents.Actor` type is removed.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -111,13 +115,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** Preserve the nested channel and actor profile in
+- **Breaking:** `slackevents.SharedChannelInviteRequestedEvent` now models the
   [`shared_channel_invite_requested`](https://docs.slack.dev/reference/events/shared_channel_invite_requested/)
-  Events API callbacks. Existing workflow-trigger fields and their JSON output remain
-  supported. New fields on `slackevents.SharedChannelInviteRequestedEvent` and
-  `slackevents.Actor` require positional literals to use field names instead, such as
-  `slackevents.SharedChannelInviteRequestedEvent{Actor: actor}` and
-  `slackevents.Actor{ID: userID}`.
+  Events API payload. It modelled Slack's workflow-trigger example, which `ParseEvent`
+  never receives, so it dropped the nested channel and the actor's profile, and its flat
+  channel fields were always empty. `Type` and `Channel` (a new
+  `slackevents.SharedChannelInviteRequestedChannel`) replace the flat fields, and `Actor`
+  is now a `*slackevents.SlackEventUser`, as in the other shared channel invite events.
+  The `slackevents.Actor` type is removed. To migrate:
+  - `ev.EventType` → `ev.Type`
+  - `ev.ChannelID` and `ev.ChannelName` → `ev.Channel.ID` and `ev.Channel.Name`
+  - `ev.ChannelType` → `ev.Channel.IsPrivate` and `ev.Channel.IsIM`
+  - `ev.ChannelDateCreated` → `ev.Channel.DateCreated`
+  - `ev.ChannelMessageLatestCounted` → `ev.Channel.MessageLatestCountedTimestamp`
+  - `ev.Actor.RealName` and `ev.Actor.DisplayName` → `ev.Actor.Profile.RealName` and
+    `ev.Actor.Profile.DisplayName`. The Events API payload has no actor `is_bot` or
+    `timezone`.
 - **Breaking:** `slack.AssistantSearchContextResponse` drops its own `ResponseMetadata`
   field and uses the one from `SlackResponse`. Errors now keep Slack's diagnostic
   messages, and successful responses keep warnings. Replace

@@ -1341,21 +1341,6 @@ type EntityDetailsRequestedLink struct {
 	Domain string `json:"domain"`
 }
 
-// Actor describes the user requesting a shared-channel invitation.
-type Actor struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	IsBot       bool   `json:"is_bot"`
-	TeamID      string `json:"team_id"`
-	Timezone    string `json:"timezone"`
-	RealName    string `json:"real_name"`
-	DisplayName string `json:"display_name"`
-
-	Updated                int64              `json:"updated,omitempty"`
-	Profile                *slack.UserProfile `json:"profile,omitempty"`
-	WhoCanShareContactCard string             `json:"who_can_share_contact_card,omitempty"`
-}
-
 type TargetUser struct {
 	Email    string `json:"email"`
 	InviteID string `json:"invite_id"`
@@ -1387,25 +1372,17 @@ type SharedChannelInviteRequestedChannel struct {
 	MessageLatestCountedTimestamp int64  `json:"message_latest_counted_timestamp"`
 }
 
-// SharedChannelInviteRequestedEvent represents an Events API event or workflow trigger.
-// Events API payloads use Type and Channel; workflow triggers use EventType and the
-// flat ChannelID, ChannelName, ChannelType, and channel timestamp fields.
+// SharedChannelInviteRequestedEvent is the Events API payload for a request to invite
+// external users to a shared channel.
 //
 // Slack API docs: https://docs.slack.dev/reference/events/shared_channel_invite_requested/
 type SharedChannelInviteRequestedEvent struct {
-	Actor                       Actor        `json:"actor"`
-	ChannelID                   string       `json:"channel_id"`
-	EventType                   string       `json:"event_type"`
-	ChannelName                 string       `json:"channel_name"`
-	ChannelType                 string       `json:"channel_type"`
-	TargetUsers                 []TargetUser `json:"target_users"`
-	TeamsInChannel              []Team       `json:"teams_in_channel"`
-	IsExternalLimited           bool         `json:"is_external_limited"`
-	ChannelDateCreated          int64        `json:"channel_date_created"`
-	ChannelMessageLatestCounted int64        `json:"channel_message_latest_counted_timestamp"`
-
-	Type    string                               `json:"type,omitempty"`
-	Channel *SharedChannelInviteRequestedChannel `json:"channel,omitempty"`
+	Type              string                               `json:"type"`
+	Actor             *SlackEventUser                      `json:"actor"`
+	Channel           *SharedChannelInviteRequestedChannel `json:"channel"`
+	IsExternalLimited bool                                 `json:"is_external_limited"`
+	TargetUsers       []TargetUser                         `json:"target_users"`
+	TeamsInChannel    []Team                               `json:"teams_in_channel"`
 }
 
 type EventsAPIType string

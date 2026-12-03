@@ -3022,84 +3022,6 @@ func TestInviteRequestedEvent(t *testing.T) {
 	}
 }
 
-func TestSharedChannelInviteRequested_UnmarshalJSON(t *testing.T) {
-	jsonData := `
-	{
-		"actor": {
-			"id": "U012345ABCD",
-			"name": "primary-owner",
-			"is_bot": false,
-			"team_id": "E0123456ABC",
-			"timezone": "",
-			"real_name": "primary-owner",
-			"display_name": ""
-		},
-		"channel_id": "C0123ABCDEF",
-		"event_type": "slack#/events/shared_channel_invite_requested",
-		"channel_name": "our-channel",
-		"channel_type": "public",
-		"target_users": [
-			{
-				"email": "user@some-corp.com",
-				"invite_id": "I0123456ABC"
-			}
-		],
-		"teams_in_channel": [
-			{
-				"id": "E0123456ABC",
-				"icon": {
-					"image_34": "https://slack.com/some-corp/v123/img/abc_0123.png",
-					"image_default": true
-				},
-				"name": "some_enterprise",
-				"domain": "someenterprise",
-				"is_verified": false,
-				"date_created": 1637947110,
-				"avatar_base_url": "https://slack.com/some-corp/",
-				"requires_sponsorship": false
-			},
-			{
-				"id": "T012345ABCD",
-				"icon": {
-					"image_34": "https://slack.com/another-corp/v456/img/def_4567.png",
-					"image_default": true
-				},
-				"name": "another_enterprise",
-				"domain": "anotherenterprise",
-				"is_verified": false,
-				"date_created": 1645550933,
-				"avatar_base_url": "https://slack.com/another-corp/",
-				"requires_sponsorship": false
-			}
-		],
-		"is_external_limited": true,
-		"channel_date_created": 1718725442,
-		"channel_message_latest_counted_timestamp": 1718745614025449
-	}`
-
-	var event SharedChannelInviteRequestedEvent
-	err := json.Unmarshal([]byte(jsonData), &event)
-	if err != nil {
-		t.Fatalf("Failed to unmarshal JSON: %v", err)
-	}
-
-	if event.Actor.ID != "U012345ABCD" {
-		t.Errorf("Expected Actor.ID to be 'U012345ABCD', got '%s'", event.Actor.ID)
-	}
-	if event.ChannelID != "C0123ABCDEF" {
-		t.Errorf("Expected ChannelID to be 'C0123ABCDEF', got '%s'", event.ChannelID)
-	}
-	if len(event.TargetUsers) != 1 || event.TargetUsers[0].Email != "user@some-corp.com" {
-		t.Errorf("Expected one TargetUser with Email 'user@some-corp.com', got '%v'", event.TargetUsers)
-	}
-	if len(event.TeamsInChannel) != 2 || event.TeamsInChannel[1].Name != "another_enterprise" {
-		t.Errorf("Expected second team to have name 'another_enterprise', got '%v'", event.TeamsInChannel)
-	}
-	encoded, err := json.Marshal(event)
-	require.NoError(t, err)
-	assert.JSONEq(t, jsonData, string(encoded))
-}
-
 func TestSharedChannelInviteRequestedEventsAPI(t *testing.T) {
 	// Slack API docs: https://docs.slack.dev/reference/events/shared_channel_invite_requested/
 	payload := []byte(`{
@@ -3150,45 +3072,33 @@ func TestSharedChannelInviteRequestedEventsAPI(t *testing.T) {
 	assert.Equal(t, "shared_channel_invite_requested", event.Type)
 	require.NotNil(t, event.Channel)
 	assert.Equal(t, "C0123ABCDEF", event.Channel.ID)
-	assert.Equal(t, "host-team12345678999", event.Channel.Name)
-	assert.Equal(t, int64(1564642828), event.Channel.DateCreated)
 	assert.Equal(t, int64(1564642836000009), event.Channel.MessageLatestCountedTimestamp)
-	assert.Equal(t, int64(1564642800), event.Actor.Updated)
-	require.NotNil(t, event.Actor.Profile)
-	assert.Equal(t, "mock-user@some-corp.com", event.Actor.Profile.Email)
-	encoded, err := json.Marshal(event)
-	require.NoError(t, err)
-	var got map[string]any
-	require.NoError(t, json.Unmarshal(encoded, &got))
-	require.Contains(t, got, "channel", "documented nested channel was discarded")
+	require.NotNil(t, event.Actor)
+	assert.Equal(t, "U012345ABCD", event.Actor.ID)
+	assert.Equal(t, &slack.UserProfile{
+		RealName:              "User Name",
+		DisplayName:           "Username",
+		RealNameNormalized:    "User Name",
+		DisplayNameNormalized: "Username",
+		Team:                  "E01234ABC",
+		AvatarHash:            "g12345678910",
+		Email:                 "mock-user@some-corp.com",
+		Image24:               "https://secure.gravatar.com/avatar/5efa915c16f10de52e23f4a8b8da612e.jpg?s=24&d=https%3A%2F%2Fdev.slack.com%2Fdev-cdn%2Fv1718734113%2Fimg%2Favatars%2Fuser_shapes%2Fava_0010-24.png",
+	}, event.Actor.Profile)
 
+	// Every documented key round-trips exactly. slack.UserProfile always writes its
+	// other image fields, so the profile is checked above instead.
 	var original struct {
 		Event map[string]any `json:"event"`
 	}
 	require.NoError(t, json.Unmarshal(payload, &original))
-	// Existing models emit some extra zero fields; every original field must survive.
-	var checkFields func(any, any)
-	checkFields = func(want, got any) {
-		switch want := want.(type) {
-		case map[string]any:
-			actual, ok := got.(map[string]any)
-			require.True(t, ok)
-			for key, value := range want {
-				require.Contains(t, actual, key)
-				checkFields(value, actual[key])
-			}
-		case []any:
-			actual, ok := got.([]any)
-			require.True(t, ok)
-			require.Len(t, actual, len(want))
-			for i, value := range want {
-				checkFields(value, actual[i])
-			}
-		default:
-			assert.Equal(t, want, got)
-		}
-	}
-	checkFields(original.Event, got)
+	encoded, err := json.Marshal(event)
+	require.NoError(t, err)
+	var got map[string]any
+	require.NoError(t, json.Unmarshal(encoded, &got))
+	delete(original.Event["actor"].(map[string]any), "profile")
+	delete(got["actor"].(map[string]any), "profile")
+	assert.Equal(t, original.Event, got)
 }
 
 func TestAppHomeOpenedEvent_WithView(t *testing.T) {
