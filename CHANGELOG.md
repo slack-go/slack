@@ -184,6 +184,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `conversations.create`, `conversations.info`, and `conversations.leave`.
 - Deliver warnings and response headers for chat Web API calls, multipart Web API
   uploads, and Audit Logs.
+- Decode JSON-escaped digits in `JSONTime` string timestamps.
 
 ## [0.36.0] - 2026-11-14
 
