@@ -206,6 +206,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.
 - Return `missing_argument` from slacktest's `conversations.info` when the channel is missing.
+- Remove a slacktest server's message queues from the global registry when it stops.
 
 ## [0.36.0] - 2026-11-14
 
