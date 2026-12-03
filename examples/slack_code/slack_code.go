@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/slack-go/slack"
@@ -33,18 +34,21 @@ func main() {
 }
 
 func run() error {
-	action := flag.String("action", "", "Action: create, info, properties, commands, set-view, list-views, remove-view, create-canvas, get-canvas, set-canvas-content, archive")
+	action := flag.String("action", "", "Action: create, info, properties, commands, set-view, list-views, remove-view, upload-html, create-canvas, get-canvas, set-canvas-content, archive")
 	channelID := flag.String("channel", "", "Code channel ID (required except for create and create-canvas)")
 	name := flag.String("name", "", "Channel/canvas name (required for create and create-canvas), or view tab name")
 	originChannel := flag.String("origin-channel", "", "Source channel containing the message that started this task (create)")
 	originTS := flag.String("origin-ts", "", "Source message timestamp; use with -origin-channel (create)")
 	viewKey := flag.String("view-key", "", "Stable view key (set-view, remove-view)")
 	viewID := flag.String("view-id", "", "View ID; use exactly one of -view-id or -view-key (remove-view)")
-	viewType := flag.String("type", slack.AgentViewTypeHTML, "View type: html, diff, block_kit, canvas; documented pull_request may be rejected by Slack (set-view)")
+	viewType := flag.String("type", slack.AgentViewTypeHTML, "View type: html, diff, block_kit, canvas, list, pull_request (set-view)")
 	contentFile := flag.String("content-file", "", "File containing HTML, a unified diff, a JSON blocks array, or canvas markdown")
+	fileID := flag.String("file", "", "ID of an HTML file the bot uploaded; use instead of -content-file (html views)")
 	canvasID := flag.String("canvas", "", "Canvas ID (canvas views, get-canvas, set-canvas-content)")
-	access := flag.String("access", "comment", "Canvas view access: read, write, comment (set-view)")
-	prURL := flag.String("pr-url", "", "Pull request URL (pull_request views)")
+	listID := flag.String("list", "", "Slack List ID (list views)")
+	access := flag.String("access", "comment", "Canvas or list view access: read, write, comment (set-view)")
+	prURL := flag.String("pr-url", "", "GitHub pull request URL (pull_request views)")
+	prStatus := flag.String("pr-status", "", "Channel PR status: open, draft, merged, closed, blocked; pass '' to clear it (properties)")
 	resourceDomain := flag.String("resource-domain", "", "HTTPS origin for HTML scripts/styles/images (set-view)")
 	resourceURL := flag.String("resource-url", "", "External session resource URL (properties)")
 	summaryTS := flag.String("summary-ts", "", "Timestamp of an existing summary message (properties, archive)")
@@ -56,6 +60,8 @@ func run() error {
 	if flag.NArg() != 0 {
 		return errors.New("use flags for all arguments; see -help")
 	}
+	prStatusSet := false
+	flag.Visit(func(f *flag.Flag) { prStatusSet = prStatusSet || f.Name == "pr-status" })
 	if *timeout <= 0 {
 		return errors.New("-timeout must be positive")
 	}
@@ -64,6 +70,7 @@ func run() error {
 		if *name == "" {
 			return errors.New("-name is required for create and create-canvas")
 		}
+	case "upload-html":
 	case "info", "properties", "commands", "set-view", "list-views", "remove-view", "get-canvas", "set-canvas-content", "archive":
 		if *channelID == "" {
 			return errors.New("-channel is required for this action")
@@ -83,10 +90,13 @@ func run() error {
 	if *summaryThreadTS != "" && (*action != "properties" || *summaryTS == "") {
 		return errors.New("-summary-thread-ts requires -action properties and -summary-ts")
 	}
+	if *fileID != "" && (*action != "set-view" || *viewType != slack.AgentViewTypeHTML || *contentFile != "") {
+		return errors.New("-file is only for html views, instead of -content-file")
+	}
 
 	var content []byte
-	needsContent := *action == "create-canvas" || *action == "set-canvas-content" ||
-		(*action == "set-view" && (*viewType == slack.AgentViewTypeHTML || *viewType == slack.AgentViewTypeDiff || *viewType == slack.AgentViewTypeBlockKit))
+	needsContent := *action == "create-canvas" || *action == "set-canvas-content" || *action == "upload-html" ||
+		(*action == "set-view" && *fileID == "" && (*viewType == slack.AgentViewTypeHTML || *viewType == slack.AgentViewTypeDiff || *viewType == slack.AgentViewTypeBlockKit))
 	if needsContent {
 		if *contentFile == "" {
 			return errors.New("-content-file is required for this action and view type")
@@ -107,12 +117,16 @@ func run() error {
 		if *name != "" {
 			viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionName(*name))
 		}
-		if (*viewType == slack.AgentViewTypeHTML || *viewType == slack.AgentViewTypeBlockKit || *viewType == slack.AgentViewTypeCanvas) && *viewKey == "" {
-			return errors.New("-view-key is required for html, block_kit, and canvas views")
+		if (*viewType == slack.AgentViewTypeHTML || *viewType == slack.AgentViewTypeBlockKit || *viewType == slack.AgentViewTypePullRequest) && *viewKey == "" {
+			return errors.New("-view-key is required for html, block_kit, and pull_request views")
 		}
 		switch *viewType {
 		case slack.AgentViewTypeHTML, slack.AgentViewTypeDiff:
-			viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionContent(string(content)))
+			if *fileID != "" {
+				viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionFileID(*fileID))
+			} else {
+				viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionContent(string(content)))
+			}
 			if *viewType == slack.AgentViewTypeHTML && *resourceDomain != "" {
 				viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionCSP(slack.AgentViewCSP{
 					ResourceDomains: []string{*resourceDomain},
@@ -138,13 +152,24 @@ func run() error {
 			}
 			viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionCanvasID(*canvasID),
 				slack.SetAgentConversationViewOptionAccessLevel(*access))
+		case slack.AgentViewTypeList:
+			if *listID == "" {
+				return errors.New("-list is required for a list view")
+			}
+			switch *access {
+			case "read", "write", "comment":
+			default:
+				return errors.New("-access must be read, write, or comment")
+			}
+			viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionListID(*listID),
+				slack.SetAgentConversationViewOptionAccessLevel(*access))
 		case slack.AgentViewTypePullRequest:
 			if *prURL == "" {
 				return errors.New("-pr-url is required for a pull_request view")
 			}
 			viewOptions = append(viewOptions, slack.SetAgentConversationViewOptionPRURL(*prURL))
 		default:
-			return errors.New("-type must be html, diff, block_kit, canvas, or pull_request")
+			return errors.New("-type must be html, diff, block_kit, canvas, list, or pull_request")
 		}
 	}
 
@@ -186,6 +211,9 @@ func run() error {
 		if *summaryTS != "" {
 			properties.SummaryMessage = &slack.AgentSummaryMessage{MessageTS: *summaryTS, ThreadTS: *summaryThreadTS}
 		}
+		if prStatusSet {
+			properties.PRStatus = new(slack.AgentPRStatus(*prStatus))
+		}
 		options := []slack.SetAgentConversationPropertiesOption{slack.SetAgentConversationPropertiesOptionCodeChannel(properties)}
 		if *resourceURL != "" {
 			options = append(options, slack.SetAgentConversationPropertiesOptionAgentResource(slack.AgentResourceProperties{URL: resourceURL}))
@@ -201,7 +229,7 @@ func run() error {
 		}
 		response, err = api.SetAgentConversationCommandsContext(ctx, *channelID, commands)
 	case "set-view":
-		response, err = setView(ctx, api, *channelID, *viewType, viewOptions...)
+		response, err = api.SetAgentConversationViewContext(ctx, *channelID, viewOptions...)
 	case "list-views":
 		response, err = api.ListAgentConversationViewsContext(ctx, *channelID)
 	case "remove-view":
@@ -210,6 +238,14 @@ func run() error {
 			option = slack.RemoveAgentConversationViewOptionViewID(*viewID)
 		}
 		response, err = api.RemoveAgentConversationViewContext(ctx, *channelID, option)
+	case "upload-html":
+		var file *slack.FileSummary
+		file, err = api.UploadFileContext(ctx, slack.UploadFileParameters{
+			Filename: filepath.Base(*contentFile), Content: string(content), FileSize: len(content),
+		})
+		if err == nil {
+			response = map[string]string{"file_id": file.ID}
+		}
 	case "create-canvas":
 		var options []slack.CreateCanvasOption
 		if *channelID != "" {
@@ -234,13 +270,4 @@ func run() error {
 	encoder := json.NewEncoder(os.Stdout)
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(response)
-}
-
-func setView(ctx context.Context, api *slack.Client, channelID, viewType string, options ...slack.SetAgentConversationViewOption) (*slack.AgentConversationSetViewResponse, error) {
-	response, err := api.SetAgentConversationViewContext(ctx, channelID, options...)
-	var slackErr slack.SlackErrorResponse
-	if viewType == slack.AgentViewTypePullRequest && errors.As(err, &slackErr) && slackErr.Err == "invalid_view_type" {
-		return response, fmt.Errorf("%w; Slack rejected the documented pull_request type; publish the PR's unified diff with -type diff -content-file instead", err)
-	}
-	return response, err
 }
