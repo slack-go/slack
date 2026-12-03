@@ -205,6 +205,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.
+- Return `missing_argument` from slacktest's `conversations.info` when the channel is missing.
 
 ## [0.36.0] - 2026-11-14
 
