@@ -278,6 +278,33 @@ func TestSlackbotSkillsFailures(t *testing.T) {
 		{"admin.unpublish", true, func(ctx context.Context, api *Client) (any, error) {
 			return api.AdminSlackbotSkillsUnpublishContext(ctx, []string{"F1"})
 		}},
+		{"skillSets.create", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.CreateSlackbotSkillSetContext(ctx, "Sales toolkit")
+		}},
+		{"skillSets.info", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.GetSlackbotSkillSetInfoContext(ctx, "F1")
+		}},
+		{"skillSets.update", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.UpdateSlackbotSkillSetContext(ctx, "F1", UpdateSlackbotSkillSetOptionDescription(""))
+		}},
+		{"skillSets.list", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.ListSlackbotSkillSetsContext(ctx)
+		}},
+		{"skillSets.items.add", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.AddSlackbotSkillsToSkillSetContext(ctx, "F1", []string{"F2"})
+		}},
+		{"skillSets.items.remove", true, func(ctx context.Context, api *Client) (any, error) {
+			return api.RemoveSlackbotSkillsFromSkillSetContext(ctx, "F1", []string{"F2"})
+		}},
+		{"skillSets.library.add", false, func(ctx context.Context, api *Client) (any, error) {
+			return nil, api.AddSlackbotSkillSetToLibraryContext(ctx, "F1")
+		}},
+		{"skillSets.library.remove", false, func(ctx context.Context, api *Client) (any, error) {
+			return nil, api.RemoveSlackbotSkillSetFromLibraryContext(ctx, "F1")
+		}},
+		{"skillSets.delete", false, func(ctx context.Context, api *Client) (any, error) {
+			return nil, api.DeleteSlackbotSkillSetContext(ctx, "F1")
+		}},
 	}
 	for _, call := range calls {
 		t.Run(call.name, func(t *testing.T) {
