@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -756,10 +757,20 @@ func TestCreateConversationContextParameters(t *testing.T) {
 		assert.Equal(t, "T0123456789", r.PostForm.Get("team_id"))
 		assert.Equal(t, "true", r.PostForm.Get("is_private"))
 		rw.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(rw, `{"ok":true,"channel":{"id":"C0123456789","name":"a-new-history-of-the-world","is_private":true}}`)
+		rw.Header().Set("X-Slack-Req-Id", "request-id")
+		fmt.Fprint(rw, `{"ok":true,"warning":"missing_charset","channel":{"id":"C0123456789","name":"a-new-history-of-the-world","is_private":true}}`)
 	}))
 	t.Cleanup(server.Close)
-	api := New("testing-token", OptionAPIURL(server.URL+"/"))
+	var gotWarning *Warning
+	var gotRequestID string
+	api := New("testing-token", OptionAPIURL(server.URL+"/"),
+		OptionOnWarning(func(_ string, _ any, warning *Warning) {
+			gotWarning = warning
+		}),
+		OptionOnResponseHeaders(func(_ string, headers http.Header) {
+			gotRequestID = headers.Get("X-Slack-Req-Id")
+		}),
+	)
 	channel, err := api.CreateConversationContext(t.Context(), CreateConversationParams{
 		ChannelName: "a-new-history-of-the-world",
 		IsPrivate:   true,
@@ -770,6 +781,9 @@ func TestCreateConversationContextParameters(t *testing.T) {
 	assert.Equal(t, "C0123456789", channel.ID)
 	assert.Equal(t, "a-new-history-of-the-world", channel.Name)
 	assert.True(t, channel.IsPrivate)
+	assert.Equal(t, "request-id", gotRequestID)
+	require.NotNil(t, gotWarning)
+	assert.Equal(t, []string{"missing_charset"}, gotWarning.Codes)
 }
 
 func TestCreateConversationContextErrorMetadata(t *testing.T) {
@@ -1199,40 +1213,21 @@ func getConversationPagesWithRateLimitErrors(pageCount int64) func(rw http.Respo
 }
 
 func TestGetAllConversationsHandlesRateLimit(t *testing.T) {
-	http.DefaultServeMux = new(http.ServeMux)
-	http.HandleFunc("/conversations.list", getConversationPagesWithRateLimitErrors(3))
+	synctest.Test(t, func(t *testing.T) {
+		mux := http.NewServeMux()
+		mux.HandleFunc("/api/conversations.list", getConversationPagesWithRateLimitErrors(3))
+		api := New(validToken, OptionHTTPClient(handlerTestClient(mux.ServeHTTP)))
 
-	once.Do(startServer)
-	api := New("testing-token", OptionAPIURL("http://"+serverAddr+"/"))
-
-	start := time.Now()
-	conversations, err := api.GetAllConversations()
-	elapsed := time.Since(start)
-
-	if err != nil {
-		t.Errorf("Unexpected error: %s", err)
-		return
-	}
-
-	// Should have 3 conversations (one per page)
-	if len(conversations) != 3 {
-		t.Errorf("Expected 3 conversations, got %d", len(conversations))
-		return
-	}
-
-	// Should have taken at least 2 seconds due to rate limiting (2 rate limit delays)
-	if elapsed < 2*time.Second {
-		t.Errorf("Expected at least 2 seconds due to rate limiting, took %v", elapsed)
-		return
-	}
-
-	// Verify conversation IDs
-	expectedIDs := []string{"C000", "C001", "C002"}
-	for i, conv := range conversations {
-		if conv.ID != expectedIDs[i] {
-			t.Errorf("Expected conversation ID %s, got %s", expectedIDs[i], conv.ID)
+		start := time.Now()
+		conversations, err := api.GetAllConversations()
+		require.NoError(t, err)
+		require.Len(t, conversations, 3)
+		// GetAllConversations waits out the 1s Retry-After twice between the three pages.
+		assert.Equal(t, 2*time.Second, time.Since(start))
+		for i, want := range []string{"C000", "C001", "C002"} {
+			assert.Equal(t, want, conversations[i].ID)
 		}
-	}
+	})
 }
 
 func TestGetAllConversationsReturnsServerError(t *testing.T) {

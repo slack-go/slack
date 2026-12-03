@@ -344,10 +344,10 @@ func TestSearchAssistantContextKeepsContextMessages(t *testing.T) {
 	// https://docs.slack.dev/reference/methods/assistant.search.context
 	const contextMessages = `{
 		"before": [
-			{"author_name": "Ada", "text": "before the match", "ts": "1763900000.000100", "user_id": "U012AB3CD"}
+			{"author_email": "ada@example.com", "author_name": "Ada", "text": "before the match", "ts": "1763900000.000100", "user_id": "U012AB3CD"}
 		],
 		"after": [
-			{"author_name": "Grace", "text": "after the match", "ts": "1763900000.000300", "user_id": "U045EF6GH"}
+			{"author_email": "grace@example.com", "author_name": "Grace", "text": "after the match", "ts": "1763900000.000300", "user_id": "U045EF6GH"}
 		]
 	}`
 	ts := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -357,6 +357,7 @@ func TestSearchAssistantContextKeepsContextMessages(t *testing.T) {
 			"results": {
 				"messages": [
 					{
+						"author_email": "ada@example.com",
 						"author_name": "Ada",
 						"author_user_id": "U012AB3CD",
 						"channel_id": "C012AB3CD",
@@ -386,11 +387,14 @@ func TestSearchAssistantContextKeepsContextMessages(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, contextMessages, string(got))
 
+	assert.Equal(t, "ada@example.com", response.Results.Messages[0].AuthorEmail)
+
 	surrounding := response.Results.Messages[0].ContextMessages
 	require.Len(t, surrounding.Before, 1)
 	require.Len(t, surrounding.After, 1)
 	assert.Equal(t, "U012AB3CD", surrounding.Before[0].UserID)
 	assert.Equal(t, "Ada", surrounding.Before[0].AuthorName)
+	assert.Equal(t, "ada@example.com", surrounding.Before[0].AuthorEmail)
 	assert.Equal(t, "before the match", surrounding.Before[0].Text)
 	assert.Equal(t, "1763900000.000100", surrounding.Before[0].TS)
 	assert.Equal(t, "U045EF6GH", surrounding.After[0].UserID)
