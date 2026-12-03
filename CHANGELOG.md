@@ -98,6 +98,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Context` variant. `GetSlackbotSkillSetInfo` returns each item's skill as a
   `*SlackbotSkill`, nil when the caller can't see it. On `failed_for_some_skills`, the
   items methods return the per-skill errors in `FailedSkills` alongside the error.
+- Add `AssistantSearchContextResults.Users` (`slack.AssistantSearchContextUser`) to decode
+  results for the `users` content type of
+  [`assistant.search.context`](https://docs.slack.dev/reference/methods/assistant.search.context),
+  and `IsArchived` and `ChannelType` to `slack.AssistantSearchContextChannel`. Slack's
+  reference doesn't document the user result fields; they come from live responses and
+  the Java SDK model.
+- Add `ReplyCount` to `AssistantSearchContextMessage`, and `AuthorEmail` and `Size` to
+  `AssistantSearchContextFile`, for the `reply_count`, `author_email`, and `size` keys of
+  `assistant.search.context` results. Slack's reference doesn't document them; they're
+  in Slack's Java and Node SDK models.
 
 ### Changed
 
@@ -193,6 +203,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accept value forms of supported block elements in `NewAccessory`.
 - Return an error from `UploadToURL` when no upload source is provided.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
+- Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
+  returns a malformed WebSocket URL.
+- Return `missing_argument` from slacktest's `conversations.info` when the channel is missing.
 - Remove a slacktest server's message queues from the global registry when it stops.
 
 ## [0.36.0] - 2026-11-14

@@ -78,6 +78,7 @@ type AssistantSearchContextMessage struct {
 	Permalink       string                                `json:"permalink"`
 	Blocks          Blocks                                `json:"blocks,omitempty"`
 	ContextMessages *AssistantSearchContextMessageContext `json:"context_messages,omitempty"`
+	ReplyCount      int                                   `json:"reply_count,omitempty"`
 }
 
 // AssistantSearchContextMessageContext contains context messages surrounding a search result
@@ -102,6 +103,7 @@ type AssistantSearchContextFile struct {
 	UploaderUserID string `json:"uploader_user_id"`
 	AuthorUserID   string `json:"author_user_id"`
 	AuthorName     string `json:"author_name"`
+	AuthorEmail    string `json:"author_email,omitempty"`
 	TeamID         string `json:"team_id"`
 	FileID         string `json:"file_id"`
 	DateCreated    int64  `json:"date_created"`
@@ -110,6 +112,7 @@ type AssistantSearchContextFile struct {
 	FileType       string `json:"file_type"`
 	Permalink      string `json:"permalink"`
 	Content        string `json:"content"`
+	Size           int    `json:"size,omitempty"`
 }
 
 // AssistantSearchContextChannel represents a search result channel
@@ -123,6 +126,20 @@ type AssistantSearchContextChannel struct {
 	Topic         string `json:"topic"`
 	Purpose       string `json:"purpose"`
 	Permalink     string `json:"permalink"`
+	IsArchived    bool   `json:"is_archived"`
+	ChannelType   string `json:"channel_type"`
+}
+
+// AssistantSearchContextUser represents a search result user, returned when
+// ContentTypes includes users.
+type AssistantSearchContextUser struct {
+	UserID              string `json:"user_id"`
+	FullName            string `json:"full_name"`
+	Title               string `json:"title"`
+	Timezone            string `json:"timezone"`
+	Email               string `json:"email"`
+	Permalink           string `json:"permalink"`
+	ProfilePicPermalink string `json:"profile_pic_permalink"`
 }
 
 // AssistantSearchContextResults contains the search results
@@ -130,6 +147,7 @@ type AssistantSearchContextResults struct {
 	Messages []AssistantSearchContextMessage `json:"messages,omitempty"`
 	Files    []AssistantSearchContextFile    `json:"files,omitempty"`
 	Channels []AssistantSearchContextChannel `json:"channels,omitempty"`
+	Users    []AssistantSearchContextUser    `json:"users,omitempty"`
 }
 
 // AssistantSearchContextResponse is the response from assistant.search.context.
@@ -285,8 +303,8 @@ func (api *Client) SetAssistantThreadsTitleContext(ctx context.Context, params A
 
 }
 
-// SearchAssistantContext searches messages, files, and channels across the
-// Slack organization using Real-time Search.
+// SearchAssistantContext searches messages, files, channels, and users across
+// the Slack organization using Real-time Search.
 //
 // Slack API docs: https://docs.slack.dev/reference/methods/assistant.search.context
 func (api *Client) SearchAssistantContext(params AssistantSearchContextParameters) (*AssistantSearchContextResponse, error) {
