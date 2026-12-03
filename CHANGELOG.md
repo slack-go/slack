@@ -104,6 +104,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `IsArchived` and `ChannelType` to `slack.AssistantSearchContextChannel`. Slack's
   reference doesn't document the user result fields; they come from live responses and
   the Java SDK model.
+- Add `ReplyCount` to `AssistantSearchContextMessage`, and `AuthorEmail` and `Size` to
+  `AssistantSearchContextFile`, for the `reply_count`, `author_email`, and `size` keys of
+  `assistant.search.context` results. Slack's reference doesn't document them; they're
+  in Slack's Java and Node SDK models.
 
 ### Changed
 

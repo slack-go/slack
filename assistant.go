@@ -78,6 +78,7 @@ type AssistantSearchContextMessage struct {
 	Permalink       string                                `json:"permalink"`
 	Blocks          Blocks                                `json:"blocks,omitempty"`
 	ContextMessages *AssistantSearchContextMessageContext `json:"context_messages,omitempty"`
+	ReplyCount      int                                   `json:"reply_count,omitempty"`
 }
 
 // AssistantSearchContextMessageContext contains context messages surrounding a search result
@@ -102,6 +103,7 @@ type AssistantSearchContextFile struct {
 	UploaderUserID string `json:"uploader_user_id"`
 	AuthorUserID   string `json:"author_user_id"`
 	AuthorName     string `json:"author_name"`
+	AuthorEmail    string `json:"author_email,omitempty"`
 	TeamID         string `json:"team_id"`
 	FileID         string `json:"file_id"`
 	DateCreated    int64  `json:"date_created"`
@@ -110,6 +112,7 @@ type AssistantSearchContextFile struct {
 	FileType       string `json:"file_type"`
 	Permalink      string `json:"permalink"`
 	Content        string `json:"content"`
+	Size           int    `json:"size,omitempty"`
 }
 
 // AssistantSearchContextChannel represents a search result channel

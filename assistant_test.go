@@ -557,3 +557,53 @@ func TestSearchAssistantContextUsersAndChannels(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, channels, string(gotChannels))
 }
+
+func TestSearchAssistantContextReplyCountAndFileFields(t *testing.T) {
+	// reply_count on messages and author_email and size on files aren't in Slack's
+	// reference; they're in Slack's Java and Node SDK models.
+	messages := `[
+		{
+			"author_user_id": "U012AB3CD",
+			"author_name": "Jane Doe",
+			"author_email": "jane.doe@example.com",
+			"team_id": "T012AB3CD",
+			"channel_id": "C012AB3CD",
+			"channel_name": "project-gizmo",
+			"message_ts": "1700000000.000100",
+			"content": "Gizmo ships Thursday",
+			"is_author_bot": false,
+			"permalink": "https://example.slack.com/archives/C012AB3CD/p1700000000000100",
+			"reply_count": 3
+		}
+	]`
+	files := `[
+		{
+			"uploader_user_id": "U012AB3CD",
+			"author_user_id": "U012AB3CD",
+			"author_name": "Jane Doe",
+			"author_email": "jane.doe@example.com",
+			"team_id": "T012AB3CD",
+			"file_id": "F012AB3CD",
+			"date_created": 1700000000,
+			"date_updated": 1710000000,
+			"title": "gizmo-launch.pdf",
+			"file_type": "pdf",
+			"permalink": "https://example.slack.com/files/U012AB3CD/F012AB3CD/gizmo-launch.pdf",
+			"content": "Launch plan",
+			"size": 48213
+		}
+	]`
+
+	var response AssistantSearchContextResponse
+	require.NoError(t, json.Unmarshal([]byte(`{"ok": true, "results": {"messages": `+messages+`, "files": `+files+`}}`), &response))
+
+	require.Len(t, response.Results.Messages, 1)
+	assert.Equal(t, 3, response.Results.Messages[0].ReplyCount)
+	require.Len(t, response.Results.Files, 1)
+	assert.Equal(t, "jane.doe@example.com", response.Results.Files[0].AuthorEmail)
+	assert.Equal(t, 48213, response.Results.Files[0].Size)
+
+	gotFiles, err := json.Marshal(response.Results.Files)
+	require.NoError(t, err)
+	assert.JSONEq(t, files, string(gotFiles))
+}
