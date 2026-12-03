@@ -190,6 +190,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `User` no longer leaves the first user's fields on the second, `[]` and JSON `null`
   clear them, and a failed decode leaves them unchanged. Decoding no longer writes into
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
+- Accept value forms of supported block elements in `NewAccessory`.
 
 ## [0.36.0] - 2026-11-14
 
