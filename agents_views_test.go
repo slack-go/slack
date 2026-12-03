@@ -42,6 +42,15 @@ func TestSetAgentConversationView(t *testing.T) {
 			responseType: AgentViewTypeHTML,
 		},
 		{
+			name: "html from an uploaded file",
+			options: []SetAgentConversationViewOption{
+				SetAgentConversationViewOptionViewKey("reports/coverage.html"),
+				SetAgentConversationViewOptionFileID("F3456789012"),
+			},
+			want:         url.Values{"view_key": {"reports/coverage.html"}, "file_id": {"F3456789012"}},
+			responseType: AgentViewTypeHTML,
+		},
+		{
 			name: "diff singleton without view key",
 			options: []SetAgentConversationViewOption{
 				SetAgentConversationViewOptionType(AgentViewTypeDiff),
@@ -51,6 +60,21 @@ func TestSetAgentConversationView(t *testing.T) {
 			},
 			want: url.Values{
 				"type": {"diff"}, "content": {diff}, "base_branch": {"main"}, "head_branch": {"feature"},
+			},
+			responseType: AgentViewTypeDiff,
+		},
+		{
+			name: "keyed diff sends its key, name, and cleared branch",
+			options: []SetAgentConversationViewOption{
+				SetAgentConversationViewOptionType(AgentViewTypeDiff),
+				SetAgentConversationViewOptionViewKey("diffs/retry-fix"),
+				SetAgentConversationViewOptionName("Retry fix"),
+				SetAgentConversationViewOptionContent(diff),
+				SetAgentConversationViewOptionBaseBranch(""),
+			},
+			want: url.Values{
+				"type": {"diff"}, "view_key": {"diffs/retry-fix"}, "name": {"Retry fix"},
+				"content": {diff}, "base_branch": {""},
 			},
 			responseType: AgentViewTypeDiff,
 		},
@@ -86,13 +110,29 @@ func TestSetAgentConversationView(t *testing.T) {
 			responseType: AgentViewTypeCanvas,
 		},
 		{
+			name: "list with name and access",
+			options: []SetAgentConversationViewOption{
+				SetAgentConversationViewOptionType(AgentViewTypeList),
+				SetAgentConversationViewOptionListID("F2345678901"),
+				SetAgentConversationViewOptionName("Launch checklist"),
+				SetAgentConversationViewOptionAccessLevel("read"),
+			},
+			want: url.Values{
+				"type": {"list"}, "list_id": {"F2345678901"}, "name": {"Launch checklist"},
+				"access_level": {"read"},
+			},
+			responseType: AgentViewTypeList,
+		},
+		{
 			name: "pull request",
 			options: []SetAgentConversationViewOption{
 				SetAgentConversationViewOptionType(AgentViewTypePullRequest),
+				SetAgentConversationViewOptionViewKey("example/repo#42"),
 				SetAgentConversationViewOptionPRURL("https://github.com/example/repo/pull/42"),
 			},
 			want: url.Values{
-				"type": {"pull_request"}, "pr_url": {"https://github.com/example/repo/pull/42"},
+				"type": {"pull_request"}, "view_key": {"example/repo#42"},
+				"pr_url": {"https://github.com/example/repo/pull/42"},
 			},
 			responseType: AgentViewTypePullRequest,
 		},

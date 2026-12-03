@@ -43,5 +43,6 @@ type AgentCodeChannelView struct {
 type AgentCodeChannelInfo struct {
 	ContextBarItems   []AgentContextBarItemInfo `json:"context_bar_items,omitempty"`
 	SummaryMessage    *AgentSummaryMessage      `json:"summary_message,omitempty"`
+	PRStatus          AgentPRStatus             `json:"pr_status,omitempty"`
 	AgentSessionViews []AgentCodeChannelView    `json:"agent_session_views,omitempty"`
 }

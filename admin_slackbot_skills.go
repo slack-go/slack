@@ -123,9 +123,10 @@ func (api *Client) AdminSlackbotSkillsListContext(ctx context.Context, options .
 	return response, response.Err()
 }
 
-// SlackbotSkillFailure is a per-skill failure in a publication batch. Error can
-// be skill_not_found, method_not_supported_for_skill_type, restricted_action,
-// or internal_error. Successful items are not rolled back.
+// SlackbotSkillFailure is a per-skill failure in a batch call. Error can be
+// skill_not_found, method_not_supported_for_skill_type, restricted_action,
+// skill_set_full (skill set items only), or internal_error. Successful items
+// are not rolled back.
 type SlackbotSkillFailure struct {
 	SkillID string `json:"skill_id"`
 	Error   string `json:"error"`
