@@ -180,6 +180,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writer for a closed connection no longer takes messages meant for the new one.
 - Forward HTTP error response headers to `OptionOnResponseHeaders` for Web API
   requests that use the response-header callback.
+- Invoke the configured warning and response-header callbacks for
+  `conversations.create`, `conversations.info`, and `conversations.leave`.
 
 ## [0.36.0] - 2026-11-14
 
