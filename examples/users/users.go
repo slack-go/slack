@@ -49,7 +49,7 @@ func main() {
 	}
 
 	fmt.Println(string(b))
-	fmt.Printf("ID: %s, Fullname: %s, Email: %s\n", user.ID, user.Profile.RealName, user.Profile.Email)
+	fmt.Printf("ID: %s, Full name: %s, Email: %s\n", user.ID, user.Profile.RealName, user.Profile.Email)
 }
 
 func listUsers(api *slack.Client, opts ...slack.GetUsersOption) {

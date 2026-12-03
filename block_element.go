@@ -282,7 +282,7 @@ type SelectBlockElement struct {
 	FocusOnLoad                  bool                      `json:"focus_on_load,omitempty"`
 }
 
-// SelectBlockElementFilter allows to filter select element conversation options by type.
+// SelectBlockElementFilter allows filtering select element conversation options by type.
 //
 // More Information: https://api.slack.com/reference/block-kit/composition-objects#filter_conversations
 type SelectBlockElementFilter struct {
@@ -450,7 +450,7 @@ func NewOptionsGroupMultiSelectBlockElement(
 }
 
 // OverflowBlockElement defines the fields needed to use an overflow element.
-// And Overflow Element is like a cross between a button and a select menu -
+// An Overflow Element is like a cross between a button and a select menu -
 // when a user clicks on this overflow button, they will be presented with a
 // list of options to choose from.
 //

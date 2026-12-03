@@ -162,13 +162,13 @@ func (api *Client) GetUsersInConversationContext(ctx context.Context, params *Ge
 	return response.Members, response.ResponseMetadata.Cursor, nil
 }
 
-// GetConversationsForUser returns the list conversations for a given user.
+// GetConversationsForUser returns the list of conversations for a given user.
 // For more details, see GetConversationsForUserContext documentation.
 func (api *Client) GetConversationsForUser(params *GetConversationsForUserParameters) (channels []Channel, nextCursor string, err error) {
 	return api.GetConversationsForUserContext(context.Background(), params)
 }
 
-// GetConversationsForUserContext returns the list conversations for a given user with a custom context
+// GetConversationsForUserContext returns the list of conversations for a given user with a custom context
 // Slack API docs: https://api.slack.com/methods/users.conversations
 func (api *Client) GetConversationsForUserContext(ctx context.Context, params *GetConversationsForUserParameters) (channels []Channel, nextCursor string, err error) {
 	values := url.Values{

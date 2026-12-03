@@ -164,7 +164,7 @@ type User struct {
 	Enterprise             EnterpriseUser `json:"enterprise_user,omitempty"`
 }
 
-// UserPresence contains details about a user online status
+// UserPresence contains details about a user's online status
 type UserPresence struct {
 	Presence        string   `json:"presence,omitempty"`
 	Online          bool     `json:"online,omitempty"`
@@ -257,7 +257,7 @@ func (api *Client) GetUserPresence(user string) (*UserPresence, error) {
 	return api.GetUserPresenceContext(context.Background(), user)
 }
 
-// GetUserPresenceContext will retrieve the current presence status of given user with a custom context.
+// GetUserPresenceContext will retrieve the current presence status of the given user with a custom context.
 // Slack API docs: https://api.slack.com/methods/users.getPresence
 func (api *Client) GetUserPresenceContext(ctx context.Context, user string) (*UserPresence, error) {
 	values := url.Values{
@@ -315,13 +315,13 @@ func (api *Client) GetUserInfoContext(ctx context.Context, user string, options 
 	return &response.User, nil
 }
 
-// GetUsersInfo will retrieve the complete multi-users information.
+// GetUsersInfo will retrieve complete information for multiple users.
 // For more information see the GetUsersInfoContext documentation.
 func (api *Client) GetUsersInfo(users ...string) (*[]User, error) {
 	return api.GetUsersInfoContext(context.Background(), users...)
 }
 
-// GetUsersInfoContext will retrieve the complete multi-users information with a custom context.
+// GetUsersInfoContext will retrieve complete information for multiple users with a custom context.
 // Slack API docs: https://api.slack.com/methods/users.info
 func (api *Client) GetUsersInfoContext(ctx context.Context, users ...string) (*[]User, error) {
 	values := url.Values{
@@ -493,7 +493,7 @@ func (api *Client) SetUserPresence(presence string) error {
 	return api.SetUserPresenceContext(context.Background(), presence)
 }
 
-// SetUserPresenceContext changes the currently authenticated user presence with a custom context.
+// SetUserPresenceContext changes the currently authenticated user's presence with a custom context.
 // Slack API docs: https://api.slack.com/methods/users.setPresence
 func (api *Client) SetUserPresenceContext(ctx context.Context, presence string) error {
 	values := url.Values{
@@ -669,14 +669,14 @@ func (api *Client) SetUserProfileContext(ctx context.Context, user string, profi
 	return response.Err()
 }
 
-// SetUserCustomFields sets Custom Profile fields on the provided users account.
+// SetUserCustomFields sets Custom Profile fields on the provided user's account.
 // For more information see the SetUserCustomFieldsContext documentation.
 func (api *Client) SetUserCustomFields(userID string, customFields map[string]UserProfileCustomField) error {
 	return api.SetUserCustomFieldsContext(context.Background(), userID, customFields)
 }
 
-// SetUserCustomFieldsContext sets Custom Profile fields on the provided users account.
-// Due to the non-repeating elements within the request, a map fields is required.
+// SetUserCustomFieldsContext sets Custom Profile fields on the provided user's account.
+// Due to the non-repeating elements within the request, a map of fields is required.
 // The key in the map signifies the field that will be updated.
 //
 // Note: You may need to change the way the custom field is populated within the Profile section of the Admin Console
@@ -687,7 +687,7 @@ func (api *Client) SetUserCustomFields(userID string, customFields map[string]Us
 // Slack API docs: https://api.slack.com/methods/users.profile.set
 func (api *Client) SetUserCustomFieldsContext(ctx context.Context, userID string, customFields map[string]UserProfileCustomField) error {
 
-	// Convert data to data type with custom marshall / unmarshall
+	// Convert data to a data type with custom marshal / unmarshal
 	// For more information, see UserProfileCustomFields definition.
 	updateFields := UserProfileCustomFields{}
 	updateFields.SetMap(customFields)

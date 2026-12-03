@@ -8,7 +8,7 @@ import (
 	"github.com/slack-go/slack"
 )
 
-// EventsAPIInnerEvent the inner event of a EventsAPI event_callback Event.
+// EventsAPIInnerEvent is the inner event of an EventsAPI event_callback Event.
 type EventsAPIInnerEvent struct {
 	Type string `json:"type"`
 	Data any
@@ -298,7 +298,7 @@ type ChannelRenameInfo struct {
 	Created int    `json:"created"`
 }
 
-// ChannelUnsharedEvent represents a channel has been unshared with an external workspace event
+// ChannelUnsharedEvent represents an event in which a channel has been unshared with an external workspace.
 type ChannelUnsharedEvent struct {
 	Type                      string `json:"type"`
 	PreviouslyConnectedTeamID string `json:"previously_connected_team_id"`
@@ -566,10 +566,10 @@ type reactionEvent struct {
 	EventTimestamp string `json:"event_ts"`
 }
 
-// ReactionAddedEvent An reaction was added to a message - https://api.slack.com/events/reaction_added
+// ReactionAddedEvent A reaction was added to a message - https://api.slack.com/events/reaction_added
 type ReactionAddedEvent reactionEvent
 
-// ReactionRemovedEvent An reaction was removed from a message - https://api.slack.com/events/reaction_removed
+// ReactionRemovedEvent A reaction was removed from a message - https://api.slack.com/events/reaction_removed
 type ReactionRemovedEvent reactionEvent
 
 // PinAddedEvent An item was pinned to a channel - https://api.slack.com/events/pin_added
@@ -597,7 +597,7 @@ type TokensRevokedEvent struct {
 	EventTimestamp string `json:"event_ts"`
 }
 
-// EmojiChangedEvent is the event of custom emoji has been added or changed
+// EmojiChangedEvent is the event sent when custom emoji are added or changed
 type EmojiChangedEvent struct {
 	Type           string `json:"type"`
 	Subtype        string `json:"subtype"`
@@ -791,7 +791,7 @@ type SharedChannelInviteApprovedEvent struct {
 	EventTs         string              `json:"event_ts"`
 }
 
-// SharedChannelInviteAcceptedEvent is sent if external org accepts a Slack Connect channel invite
+// SharedChannelInviteAcceptedEvent is sent if an external org accepts a Slack Connect channel invite
 type SharedChannelInviteAcceptedEvent struct {
 	Type                string            `json:"type"`
 	ApprovalRequired    bool              `json:"approval_required"`
@@ -803,7 +803,7 @@ type SharedChannelInviteAcceptedEvent struct {
 	RequiresSponsorship bool              `json:"requires_sponsorship,omitempty"`
 }
 
-// SharedChannelInviteDeclinedEvent is sent if external or internal org declines the Slack Connect invite
+// SharedChannelInviteDeclinedEvent is sent if an external or internal org declines the Slack Connect invite
 type SharedChannelInviteDeclinedEvent struct {
 	Type            string            `json:"type"`
 	Invite          *SharedInvite     `json:"invite"`
@@ -1426,7 +1426,7 @@ const (
 	ChannelIDChanged = EventsAPIType("channel_id_changed")
 	// ChannelLeft is sent when a channel is left.
 	ChannelLeft = EventsAPIType("channel_left")
-	// ChannelRename is sent when a channel is rename.
+	// ChannelRename is sent when a channel is renamed.
 	ChannelRename = EventsAPIType("channel_rename")
 	// ChannelShared is an event when a channel is shared with another workspace
 	ChannelShared = EventsAPIType("channel_shared")
@@ -1506,9 +1506,9 @@ const (
 	PinAdded = EventsAPIType("pin_added")
 	// PinRemoved An item was unpinned from a channel
 	PinRemoved = EventsAPIType("pin_removed")
-	// ReactionAdded An reaction was added to a message
+	// ReactionAdded A reaction was added to a message
 	ReactionAdded = EventsAPIType("reaction_added")
-	// ReactionRemoved An reaction was removed from a message
+	// ReactionRemoved A reaction was removed from a message
 	ReactionRemoved = EventsAPIType("reaction_removed")
 	// SharedChannelInviteAccepted Slack connect channel invite accepted by an end user
 	SharedChannelInviteAccepted = EventsAPIType("shared_channel_invite_accepted")

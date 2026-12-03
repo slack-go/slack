@@ -59,7 +59,7 @@ type ItemRef struct {
 	Comment   string `json:"file_comment"`
 }
 
-// NewRefToMessage initializes a reference to to a message.
+// NewRefToMessage initializes a reference to a message.
 func NewRefToMessage(channel, timestamp string) ItemRef {
 	return ItemRef{Channel: channel, Timestamp: timestamp}
 }
