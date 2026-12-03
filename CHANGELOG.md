@@ -23,6 +23,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `ListRemoteFiles` and `ListRemoteFilesContext` now also return the next page's cursor,
 > so calls that assign two results no longer compile.
 >
+> `slack.AssistantSearchContextMessageContext.Before` and `.After` now hold
+> `slack.AssistantSearchContextSurroundingMessage`.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -44,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `GetAssistantSearchInfo` and its `Context` variant to check whether a team has
   semantic search enabled, via
   [`assistant.search.info`](https://docs.slack.dev/reference/methods/assistant.search.info).
+- Add `AuthorEmail` to `AssistantSearchContextMessage` and
+  `AssistantSearchContextSurroundingMessage` for the `author_email` key that
+  `assistant.search.context` returns on message results and their context messages.
+  Slack's reference doesn't document it; it's in live responses.
 - Add `AppHome.AgentTasksEnabled` for the
   [app manifest](https://docs.slack.dev/reference/app-manifest)
   `features.app_home.agent_tasks_enabled` key, which controls the Tasks tab for apps using
@@ -59,6 +66,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PermissionType`, `ChannelRestrictionMode`, and `UserIDs` aren't in Slack's reference;
   they come from a [live run in Slack's Java SDK](https://github.com/slackapi/java-slack-sdk/pull/1708).
   `app_owner` comes back as `PermissionType` `named_entities`, with the owner in `UserIDs`.
+- Add `MsgOptionSessionStatus` to set
+  [`chat.stopStream`](https://docs.slack.dev/reference/methods/chat.stopStream)'s
+  `session_status` argument, the agent session status after the stream stops. It takes
+  the new `AgentSessionStatus` type; the existing `AgentSessionStatus*` constants stay
+  untyped strings, so current code that uses them keeps compiling.
+- Add `AgentCodeChannelProperties.PRStatus` to set a code channel's PR status, a rollup
+  of its pull requests, through
+  [`agents.conversations.setProperties`](https://docs.slack.dev/reference/methods/agents.conversations.setProperties),
+  and `AgentCodeChannelInfo.PRStatus` to read it from the channel's properties. The new
+  `AgentPRStatus*` constants are the values Slack accepts. `PRStatus` is a pointer
+  because an empty string clears the status: leave it nil to keep the current one.
+- Add `AgentViewTypeList` and `SetAgentConversationViewOptionListID` to pin a Slack List
+  as a code channel tab through
+  [`agents.conversations.setView`](https://docs.slack.dev/reference/methods/agents.conversations.setView).
+  `SetAgentConversationViewOptionAccessLevel` also applies to list views.
+- Add `SetAgentConversationViewOptionFileID` to attach an HTML file the bot uploaded as
+  an `html` view instead of sending its content. Your app owns that file, so delete it
+  after removing the view.
+- Add `UpdateUserConnection` and its `Context` variant to report one user's connection
+  status, including changes made outside Slack, via
+  [`apps.user.connection.update`](https://docs.slack.dev/reference/methods/apps.user.connection.update).
+  It takes the new `UserConnectionStatus` type, with `UserConnectionStatusConnected` and
+  `UserConnectionStatusDisconnected`.
+- Group Slackbot skills into
+  [skill sets](https://docs.slack.dev/ai/slackbot-skills#skill-sets) with all nine
+  `slackbot.skillSets.*` methods: `CreateSlackbotSkillSet`, `GetSlackbotSkillSetInfo`,
+  `UpdateSlackbotSkillSet`, `DeleteSlackbotSkillSet`, `ListSlackbotSkillSets`,
+  `AddSlackbotSkillsToSkillSet`, `RemoveSlackbotSkillsFromSkillSet`,
+  `AddSlackbotSkillSetToLibrary`, and `RemoveSlackbotSkillSetFromLibrary`, each with a
+  `Context` variant. `GetSlackbotSkillSetInfo` returns each item's skill as a
+  `*SlackbotSkill`, nil when the caller can't see it. On `failed_for_some_skills`, the
+  items methods return the per-skill errors in `FailedSkills` alongside the error.
 
 ### Changed
 
@@ -100,6 +139,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `files, err := api.ListRemoteFiles(params)` with
   `files, nextCursor, err := api.ListRemoteFiles(params)`, and pass `nextCursor` as
   `params.Cursor` to fetch the next page.
+- **Breaking:** `slack.AssistantSearchContextMessageContext.Before` and `.After` now hold
+  `slack.AssistantSearchContextSurroundingMessage` instead of
+  `slack.AssistantSearchContextMessage`. Context messages from `SearchAssistantContext`
+  decoded with empty text, user ID, and timestamp because the type didn't match
+  Slack's payload. Replace `Content` with `Text`, `AuthorUserID` with `UserID`, and
+  `MessageTS` with `TS`; `AuthorName` and `Blocks` are unchanged. `TeamID`, `ChannelID`,
+  `ChannelName`, `IsAuthorBot`, `Permalink`, and `ContextMessages` are gone from context
+  entries because Slack never sent them there.
 
 ### Deprecated
 
@@ -112,6 +159,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Send an empty outputs object instead of `null` when completing a function without outputs.
+- Serialize slacktest JSON pong replies with queued WebSocket messages to prevent concurrent writes.
+- `EditCanvas` no longer sends an empty `document_content` for changes that leave
+  `DocumentContent` unset, so `delete` changes are no longer rejected with
+  `invalid_arguments`.
 - Preserve Slack response metadata in channel API errors, including diagnostic
   messages returned by `conversations.create`.
 - Preserve Slack response metadata in `GetConversationReplies`, `GetConversations`,
@@ -127,6 +178,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `response_metadata.warnings`.
 - Stop slacktest from dropping queued WebSocket messages after a client reconnects. The
   writer for a closed connection no longer takes messages meant for the new one.
+- Forward HTTP error response headers to `OptionOnResponseHeaders` for Web API
+  requests that use the response-header callback.
+- Invoke the configured warning and response-header callbacks for
+  `conversations.create`, `conversations.info`, and `conversations.leave`.
+- Deliver warnings and response headers for chat Web API calls, multipart Web API
+  uploads, and Audit Logs.
+- Decode JSON-escaped digits in `JSONTime` string timestamps.
+- Replace custom fields instead of merging them when decoding into a reused
+  `UserProfileCustomFields`, `User`, or `UserProfile`. Decoding two users into the same
+  `User` no longer leaves the first user's fields on the second, `[]` and JSON `null`
+  clear them, and a failed decode leaves them unchanged. Decoding no longer writes into
+  a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
+- Accept value forms of supported block elements in `NewAccessory`.
+- Return an error from `UploadToURL` when no upload source is provided.
+- Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
 
 ## [0.36.0] - 2026-11-14
 

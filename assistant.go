@@ -68,6 +68,7 @@ type AssistantSearchContextParameters struct {
 type AssistantSearchContextMessage struct {
 	AuthorUserID    string                                `json:"author_user_id"`
 	AuthorName      string                                `json:"author_name,omitempty"`
+	AuthorEmail     string                                `json:"author_email,omitempty"`
 	TeamID          string                                `json:"team_id"`
 	ChannelID       string                                `json:"channel_id"`
 	ChannelName     string                                `json:"channel_name,omitempty"`
@@ -81,8 +82,19 @@ type AssistantSearchContextMessage struct {
 
 // AssistantSearchContextMessageContext contains context messages surrounding a search result
 type AssistantSearchContextMessageContext struct {
-	Before []AssistantSearchContextMessage `json:"before"`
-	After  []AssistantSearchContextMessage `json:"after"`
+	Before []AssistantSearchContextSurroundingMessage `json:"before"`
+	After  []AssistantSearchContextSurroundingMessage `json:"after"`
+}
+
+// AssistantSearchContextSurroundingMessage is a message before or after a
+// search result, returned when IncludeContextMessages is set.
+type AssistantSearchContextSurroundingMessage struct {
+	UserID      string `json:"user_id"`
+	AuthorName  string `json:"author_name,omitempty"`
+	AuthorEmail string `json:"author_email,omitempty"`
+	Text        string `json:"text"`
+	TS          string `json:"ts"`
+	Blocks      Blocks `json:"blocks,omitzero"`
 }
 
 // AssistantSearchContextFile represents a search result file
