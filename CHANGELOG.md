@@ -185,6 +185,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deliver warnings and response headers for chat Web API calls, multipart Web API
   uploads, and Audit Logs.
 - Decode JSON-escaped digits in `JSONTime` string timestamps.
+- Replace custom fields instead of merging them when decoding into a reused
+  `UserProfileCustomFields`, `User`, or `UserProfile`. Decoding two users into the same
+  `User` no longer leaves the first user's fields on the second, `[]` and JSON `null`
+  clear them, and a failed decode leaves them unchanged. Decoding no longer writes into
+  a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
 
 ## [0.36.0] - 2026-11-14
 
