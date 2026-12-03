@@ -819,6 +819,39 @@ func TestUserProfileCustomFieldsUnmarshalJSON(t *testing.T) {
 	}
 }
 
+func TestUserProfileCustomFieldsUnmarshalJSONReusedValue(t *testing.T) {
+	old := map[string]UserProfileCustomField{"Xxxxxx": {Value: "old"}}
+	for _, test := range []struct {
+		name    string
+		input   string
+		want    map[string]UserProfileCustomField
+		wantErr bool
+	}{
+		{"object replaces", `{"Yyyyyy":{"value":"new","alt":""}}`, map[string]UserProfileCustomField{"Yyyyyy": {Value: "new"}}, false},
+		{"empty array clears", `[]`, nil, false},
+		{"null clears", `null`, nil, false},
+		{"error keeps previous", `{"Yyyyyy":{"value":42}}`, old, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var fields UserProfileCustomFields
+			require.NoError(t, json.Unmarshal([]byte(`{"Xxxxxx":{"value":"old","alt":""}}`), &fields))
+			previous := fields.ToMap()
+
+			err := json.Unmarshal([]byte(test.input), &fields)
+			if test.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+			assert.Equal(t, len(test.want), fields.Len())
+			for k, v := range test.want {
+				assert.Equal(t, v, fields.ToMap()[k])
+			}
+			assert.Equal(t, old, previous, "decoding changed a map returned before the decode")
+		})
+	}
+}
+
 func TestUserProfileCustomFieldsMarshalJSON(t *testing.T) {
 	fields := UserProfileCustomFields{}
 	b, err := json.Marshal(fields)
