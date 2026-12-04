@@ -514,7 +514,6 @@ func getResource(ctx context.Context, client httpClient, endpoint, token string,
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 
 	req.URL.RawQuery = values.Encode()

@@ -135,8 +135,13 @@ func TestGetPermalink(t *testing.T) {
 	timeStamp := "p135854651500008"
 
 	http.HandleFunc("/chat.getPermalink", func(rw http.ResponseWriter, r *http.Request) {
-		if got, want := r.Header.Get("Content-Type"), "application/x-www-form-urlencoded"; got != want {
-			t.Errorf("request uses unexpected content type: got %s, want %s", got, want)
+		if r.Method != http.MethodGet {
+			t.Errorf("request uses unexpected method: got %s, want %s", r.Method, http.MethodGet)
+		}
+
+		// GET carries arguments in the query string, so there is no body to describe.
+		if got := r.Header.Get("Content-Type"); got != "" {
+			t.Errorf("request has unexpected content type: %s", got)
 		}
 
 		if got, want := r.URL.Query().Get("channel"), channel; got != want {

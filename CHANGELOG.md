@@ -157,6 +157,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MessageTS` with `TS`; `AuthorName` and `Blocks` are unchanged. `TeamID`, `ChannelID`,
   `ChannelName`, `IsAuthorBot`, `Permalink`, and `ContextMessages` are gone from context
   entries because Slack never sent them there.
+- GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
+  no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
+  arguments go in the query string.
 
 ### Deprecated
 
