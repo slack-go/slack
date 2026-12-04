@@ -133,7 +133,7 @@ func complete(ctx context.Context, api *slack.Client, ev *slackevents.FunctionEx
 	if err := api.FunctionCompleteSuccessContext(ctx, ev.FunctionExecutionID, option); err != nil {
 		// Slack ends the execution when it rejects outputs, so functions.completeError
 		// would fail with execution_not_in_running_state.
-		return fmt.Errorf("functions.completeSuccess rejected %s outputs (Slack's error_messages are in the raw response above): %w", mode, err)
+		return fmt.Errorf("functions.completeSuccess rejected %s outputs: %w", mode, err)
 	}
 	log.Printf("Slack accepted %s outputs. Check the workflow's next step in Slack.", mode)
 	return nil
@@ -178,6 +178,9 @@ func (completionLogger) RoundTrip(req *http.Request) (*http.Response, error) {
 func printError(err error) {
 	log.Print(err)
 	if response, ok := errors.AsType[slack.SlackErrorResponse](err); ok {
+		for _, message := range response.ErrorMessages {
+			log.Printf("Slack error_messages: %s", message)
+		}
 		for _, message := range response.ResponseMetadata.Messages {
 			log.Printf("Slack response_metadata.messages: %s", message)
 		}

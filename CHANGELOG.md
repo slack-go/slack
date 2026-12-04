@@ -114,6 +114,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `FunctionCompleteSuccessRequestOptionOutputs` to send custom function outputs of
   any JSON type, such as booleans, numbers, arrays, and objects, through
   [`functions.completeSuccess`](https://docs.slack.dev/reference/methods/functions.completeSuccess).
+- Add `SlackResponse.ErrorMessages` and `SlackErrorResponse.ErrorMessages` for Slack's
+  top-level `error_messages` details, such as why `functions.completeSuccess` returned
+  `parameter_validation_failed`. The error text is unchanged. Slack's reference doesn't
+  document the key; it comes from a live response.
 
 ### Changed
 
