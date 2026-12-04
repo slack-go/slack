@@ -485,7 +485,7 @@ func postJSON(ctx context.Context, client httpClient, endpoint, token string, js
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	// allow retry client to re-send the request body on 429/5xx.
 	req.GetBody = func() (io.ReadCloser, error) {
