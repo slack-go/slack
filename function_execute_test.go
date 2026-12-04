@@ -35,6 +35,22 @@ func TestFunctionCompleteSuccessOutputs(t *testing.T) {
 			r.Outputs = nil
 			return nil
 		}}, want: `{}`},
+		{name: "nil any outputs", options: []FunctionCompleteSuccessRequestOption{FunctionCompleteSuccessRequestOptionOutputs(nil)}, want: `{}`},
+		{name: "empty any outputs", options: []FunctionCompleteSuccessRequestOption{FunctionCompleteSuccessRequestOptionOutputs(map[string]any{})}, want: `{}`},
+		{name: "any outputs", options: []FunctionCompleteSuccessRequestOption{FunctionCompleteSuccessRequestOptionOutputs(map[string]any{
+			"approved": true,
+			"count":    2,
+			"user_ids": []string{"U123", "U456"},
+			"ticket":   map[string]any{"id": "T1"},
+		})}, want: `{"approved":true,"count":2,"user_ids":["U123","U456"],"ticket":{"id":"T1"}}`},
+		{name: "last outputs option wins", options: []FunctionCompleteSuccessRequestOption{
+			FunctionCompleteSuccessRequestOptionOutputs(map[string]any{"approved": true}),
+			FunctionCompleteSuccessRequestOptionOutput(map[string]string{"customer_id": "U123"}),
+		}, want: `{"customer_id":"U123"}`},
+		{name: "empty outputs option keeps earlier outputs", options: []FunctionCompleteSuccessRequestOption{
+			FunctionCompleteSuccessRequestOptionOutput(map[string]string{"customer_id": "U123"}),
+			FunctionCompleteSuccessRequestOptionOutputs(nil),
+		}, want: `{"customer_id":"U123"}`},
 	}
 	for _, method := range methods {
 		t.Run(method.name, func(t *testing.T) {
@@ -60,6 +76,15 @@ func TestFunctionCompleteSuccessOutputs(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestFunctionCompleteSuccessRequestOptionOutputsCopies(t *testing.T) {
+	outputs := map[string]any{"approved": true}
+	r := &FunctionCompleteSuccessRequest{}
+	require.NoError(t, FunctionCompleteSuccessRequestOptionOutputs(outputs)(r))
+	r.Outputs["user_ids"] = []string{"U456"}
+
+	require.Equal(t, map[string]any{"approved": true}, outputs)
 }
 
 func TestFunctionCompleteSuccessOptionError(t *testing.T) {

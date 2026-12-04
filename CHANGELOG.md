@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `slack.AssistantSearchContextMessageContext.Before` and `.After` now hold
 > `slack.AssistantSearchContextSurroundingMessage`.
 >
+> `slack.FunctionCompleteSuccessRequest.Outputs` is now `map[string]any`. Calls that
+> only use `FunctionCompleteSuccessRequestOptionOutput` still compile.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -108,6 +111,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `AssistantSearchContextFile`, for the `reply_count`, `author_email`, and `size` keys of
   `assistant.search.context` results. Slack's reference doesn't document them; they're
   in Slack's Java and Node SDK models.
+- Add `FunctionCompleteSuccessRequestOptionOutputs` to send custom function outputs of
+  any JSON type, such as booleans, numbers, arrays, and objects, through
+  [`functions.completeSuccess`](https://docs.slack.dev/reference/methods/functions.completeSuccess).
 
 ### Changed
 
@@ -157,6 +163,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MessageTS` with `TS`; `AuthorName` and `Blocks` are unchanged. `TeamID`, `ChannelID`,
   `ChannelName`, `IsAuthorBot`, `Permalink`, and `ContextMessages` are gone from context
   entries because Slack never sent them there.
+- **Breaking:** `slack.FunctionCompleteSuccessRequest.Outputs` changes from
+  `map[string]string` to `map[string]any`, so `FunctionCompleteSuccess` can send
+  non-string outputs. Code that reads or sets `Outputs` directly, including custom
+  options, no longer compiles; use `map[string]any`, or set outputs with
+  `FunctionCompleteSuccessRequestOptionOutput` or
+  `FunctionCompleteSuccessRequestOptionOutputs`.
 - GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
   no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
   arguments go in the query string.
