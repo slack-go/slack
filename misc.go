@@ -121,6 +121,7 @@ type SlackResponse struct {
 	ResponseMetadata ResponseMetadata      `json:"response_metadata"`
 	Needed           string                `json:"needed,omitempty"`
 	Provided         string                `json:"provided,omitempty"`
+	ErrorMessages    []string              `json:"error_messages,omitempty"`
 }
 
 // Warn returns warning information from the API response, or nil if there
@@ -175,6 +176,7 @@ type KickUserFromConversationSlackResponse struct {
 	ResponseMetadata ResponseMetadata      `json:"response_metadata"`
 	Needed           string                `json:"needed,omitempty"`
 	Provided         string                `json:"provided,omitempty"`
+	ErrorMessages    []string              `json:"error_messages,omitempty"`
 }
 
 // UnmarshalJSON implements custom unmarshaling for KickUserFromConversationSlackResponse to handle
@@ -236,7 +238,7 @@ func (t SlackResponse) Err() error {
 		return nil
 	}
 
-	return SlackErrorResponse{Err: t.Error, Errors: t.Errors, ResponseMetadata: t.ResponseMetadata, Needed: t.Needed, Provided: t.Provided}
+	return SlackErrorResponse{Err: t.Error, Errors: t.Errors, ResponseMetadata: t.ResponseMetadata, Needed: t.Needed, Provided: t.Provided, ErrorMessages: t.ErrorMessages}
 }
 
 // SlackErrorResponse brings along the metadata of errors returned by the Slack API.
@@ -248,6 +250,10 @@ type SlackErrorResponse struct {
 	// Values are preserved verbatim without interpreting separators.
 	Needed   string
 	Provided string
+	// ErrorMessages contains Slack's top-level error_messages details, when
+	// supplied. Slack doesn't document the key; it returns it for errors such
+	// as parameter_validation_failed.
+	ErrorMessages []string
 }
 
 func (r SlackErrorResponse) Error() string { return r.Err }

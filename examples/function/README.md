@@ -48,7 +48,7 @@ go run ./examples/function -outputs strings
 
 An accepted request doesn't prove the next step can use the values; the message does.
 
-The control sends `"approved":"true"`, `"user_count":"1"`, and a bare `"user_ids":"U…"`. Slack should reject it with `parameter_validation_failed`, and the raw response's `error_messages` should include ``Validation for parameter `user_ids` failed: value is not an array``. Slack then ends the execution, and the program exits with status 1. If the input is missing, the program ends the execution itself with `functions.completeError`.
+The control sends `"approved":"true"`, `"user_count":"1"`, and a bare `"user_ids":"U…"`. Slack should reject it with `parameter_validation_failed`, and the program should print ``Slack error_messages: Validation for parameter `user_ids` failed: value is not an array``. Slack then ends the execution, and the program exits with status 1. If the input is missing, the program ends the execution itself with `functions.completeError`.
 
 If the `function_executed` event never arrives, add `-debug` to print every Socket Mode envelope. Tokens, including the event's `bot_access_token`, are redacted, but envelopes contain message text. The logged request and response bodies hold no token; they do contain workspace user IDs.
 
