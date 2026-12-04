@@ -321,7 +321,7 @@ func downloadFile(ctx context.Context, client httpClient, token, apiEndpoint, do
 		return err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, &bytes.Buffer{})
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return err
 	}
