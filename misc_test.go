@@ -520,3 +520,17 @@ func TestKickUserFromConversationSlackResponseWithErrors(t *testing.T) {
 		})
 	}
 }
+
+// Slack answers JSON bodies without a charset with a missing_charset warning.
+func TestPostJSONSendsUTF8Charset(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if got, want := r.Header.Get("Content-Type"), "application/json; charset=utf-8"; got != want {
+			t.Errorf("Content-Type = %q, want %q", got, want)
+		}
+		rw.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(rw, `{"ok":true}`)
+	}))
+	defer server.Close()
+	api := New("testing-token", OptionAPIURL(server.URL+"/"))
+	require.NoError(t, api.FunctionCompleteSuccess("Fx123"))
+}
