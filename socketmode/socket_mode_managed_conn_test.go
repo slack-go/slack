@@ -3,6 +3,8 @@ package socketmode
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -149,17 +151,23 @@ func TestAck_ReturnsErrorWhenPayloadTooLarge(t *testing.T) {
 	require.ErrorContains(t, err, "silently dropped")
 }
 
-// dialTestWebSocket starts a slacktest.Server with a custom /ws handler,
-// then returns a client-side *websocket.Conn connected to it.
+// dialTestWebSocket starts a WebSocket server that runs serverFunc on each
+// connection, then returns a client-side *websocket.Conn connected to it.
 func dialTestWebSocket(t *testing.T, serverFunc func(conn *websocket.Conn)) *websocket.Conn {
 	t.Helper()
-	srv := slacktest.NewTestServer(func(c slacktest.Customize) {
-		c.Handle("/ws", slacktest.Websocket(serverFunc))
-	})
-	srv.Start()
-	t.Cleanup(srv.Stop)
+	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		serverFunc(conn)
+	}))
+	t.Cleanup(srv.Close)
 
-	conn, _, err := websocket.DefaultDialer.Dial(srv.GetWSURL(), nil)
+	conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http"), nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
@@ -183,7 +191,8 @@ func TestReceiveMessagesInto_WebSocketCloseError(t *testing.T) {
 	err := cli.receiveMessagesInto(context.Background(), conn, sink)
 
 	// WebSocket close errors SHOULD force a reconnect (err != nil).
-	assert.Error(t, err)
+	requireCloseStatus(t, err, 1001)
+	assert.Empty(t, cli.Events, "a close frame is not an incoming error")
 }
 
 // TestRunMessageReceiver_SurvivesMalformedJSON demonstrates the full message
@@ -235,7 +244,7 @@ func TestRunMessageReceiver_SurvivesMalformedJSON(t *testing.T) {
 	}
 
 	// The loop should exit with an error (WebSocket close triggers reconnect).
-	require.Error(t, err)
+	requireCloseStatus(t, err, 1000)
 
 	// Both valid messages should have been forwarded.
 	assert.Equal(t, []string{`{"type":"hello"}`, `{"type":"disconnect"}`}, messages)

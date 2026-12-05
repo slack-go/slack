@@ -18,6 +18,7 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 		noOption bool
 		headers  http.Header
 		want     http.Header
+		wantHost string
 	}{
 		{
 			name: "default", noOption: true,
@@ -47,6 +48,12 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 			headers: http.Header{"Origin": {"https://example.test"}},
 			want:    http.Header{"Origin": {"https://example.test"}, "X-Custom-Header": nil, "X-Test": nil},
 		},
+		{
+			name:     "custom host",
+			headers:  http.Header{"Host": {"rtm.example.test"}},
+			want:     http.Header{"Origin": {"https://api.slack.com"}, "X-Custom-Header": nil, "X-Test": nil},
+			wantHost: "rtm.example.test",
+		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
@@ -63,6 +70,9 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 						t.Errorf("%s header = %q, want %q", name, got, want)
 					}
 				}
+				if tt.wantHost != "" && r.Host != tt.wantHost {
+					t.Errorf("Host = %q, want %q", r.Host, tt.wantHost)
+				}
 				conn, err := upgrader.Upgrade(w, r, nil)
 				if err != nil {
 					t.Error(err)
@@ -71,7 +81,7 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 				_ = conn.Close()
 			}))
 			t.Cleanup(server.Close)
-			dialer := &websocket.Dialer{Proxy: func(r *http.Request) (*url.URL, error) {
+			dialClient := &http.Client{Transport: &http.Transport{Proxy: func(r *http.Request) (*url.URL, error) {
 				// Mutating one handshake must not affect the next connection.
 				if values := r.Header.Values("X-Test"); len(values) > 0 {
 					if !slices.Equal(values, []string{"first", "second"}) {
@@ -80,9 +90,9 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 					values[0] = "sent"
 				}
 				return nil, nil
-			}}
+			}}}
 			headers := tt.headers.Clone()
-			options := []RTMOption{RTMOptionDialer(dialer)}
+			options := []RTMOption{RTMOptionDialHTTPClient(dialClient)}
 			if !tt.noOption {
 				options = append(options, RTMOptionDialHeaders(headers))
 			}

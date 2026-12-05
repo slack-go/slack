@@ -11,6 +11,8 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
+
+	"github.com/slack-go/slack/internal/wstest"
 )
 
 func TestRTMReadLimit(t *testing.T) {
@@ -29,7 +31,7 @@ func TestRTMReadLimit(t *testing.T) {
 		{name: "at limit", options: []RTMOption{RTMOptionReadLimit(limit)}, size: limit},
 		{name: "over limit", options: []RTMOption{RTMOptionReadLimit(limit)}, size: limit + 1, wantLimit: true},
 		{name: "fragmented over limit", options: []RTMOption{RTMOptionReadLimit(limit)}, size: limit + 1, fragmented: true, wantLimit: true},
-		{name: "custom dialer", options: []RTMOption{RTMOptionReadLimit(limit), RTMOptionDialer(&websocket.Dialer{})}, size: limit + 1, wantLimit: true},
+		{name: "custom HTTP client", options: []RTMOption{RTMOptionReadLimit(limit), RTMOptionDialHTTPClient(&http.Client{})}, size: limit + 1, wantLimit: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			const prefix = `{"type":"hello","padding":"`
@@ -71,7 +73,8 @@ func TestRTMReadLimit(t *testing.T) {
 				err = rtm.receiveIncomingEvent(context.Background(), conn, events)
 				conn.Close()
 				if tt.wantLimit {
-					require.ErrorIs(t, err, websocket.ErrReadLimit)
+					require.ErrorIs(t, err, ErrWebSocketMessageTooBig)
+					wstest.RequireNoLibraryError(t, err)
 					require.Empty(t, events, "oversized messages must not reach handlers")
 				} else {
 					require.NoError(t, err)

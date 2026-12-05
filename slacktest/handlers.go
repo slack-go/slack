@@ -3,6 +3,7 @@ package slacktest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -14,6 +15,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/slack-go/slack"
+	"github.com/slack-go/slack/internal/wsconn"
 )
 
 func contextHandler(server *Server, next http.HandlerFunc) http.Handler {
@@ -347,14 +349,13 @@ func rtmStartHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
-	Websocket(func(c *websocket.Conn) {
+	Websocket(func(c *WebsocketConn) {
 		serverAddr := r.Context().Value(ServerBotHubNameContextKey).(string)
-		var writeMu sync.Mutex
 		done := make(chan struct{})
 		writerDone := make(chan struct{})
 		go func() {
 			defer close(writerDone)
-			handlePendingMessages(c, serverAddr, done, &writeMu)
+			handlePendingMessages(c, serverAddr, done)
 		}()
 		// Stop the writer before returning so a reconnecting client gets the next
 		// message. Closing c unblocks a write in progress.
@@ -371,7 +372,7 @@ func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
 			)
 
 			if mtype, m, err = RTMRespEventType(c); err != nil {
-				if websocket.IsUnexpectedCloseError(err) {
+				if errors.Is(err, ErrWebsocketClosed) {
 					return
 				}
 
@@ -381,10 +382,7 @@ func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
 
 			switch mtype {
 			case "ping":
-				writeMu.Lock()
-				err = RTMRespPong(c, m)
-				writeMu.Unlock()
-				if err != nil {
+				if err = RTMRespPong(c, m); err != nil {
 					log.Println("ping error:", err)
 				}
 			default:
@@ -394,8 +392,52 @@ func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
 	})(w, r)
 }
 
-// Websocket handler
-func Websocket(delegate func(c *websocket.Conn)) func(w http.ResponseWriter, r *http.Request) {
+// WebsocketConn is the server side of a WebSocket connection that [Websocket]
+// accepted. Its methods may be called concurrently, except that only one
+// goroutine may call ReadJSON at a time.
+type WebsocketConn struct {
+	conn    *websocket.Conn
+	writeMu sync.Mutex
+}
+
+// ReadJSON reads the next message and decodes its first JSON value into v. It
+// blocks until a message arrives or the connection closes; call Close from another
+// goroutine to stop it. A message with no JSON value returns io.ErrUnexpectedEOF.
+// Decoding errors leave the connection open. Any other error wraps
+// [ErrWebsocketClosed], and a close frame from the client also matches
+// [slack.WebSocketCloseError].
+func (c *WebsocketConn) ReadJSON(v any) error {
+	_, message, err := c.conn.ReadMessage()
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrWebsocketClosed, wsconn.Err(err))
+	}
+	return wsconn.DecodeJSON(message, v)
+}
+
+// WriteJSON writes v as a text message.
+func (c *WebsocketConn) WriteJSON(v any) error {
+	message, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return c.writeText(message)
+}
+
+func (c *WebsocketConn) writeText(message []byte) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	return wsconn.Err(c.conn.WriteMessage(websocket.TextMessage, message))
+}
+
+// Close closes the connection without a close frame, as a dropped connection would.
+func (c *WebsocketConn) Close() error {
+	return wsconn.Err(c.conn.Close())
+}
+
+// Websocket returns a handler that accepts a WebSocket connection from any origin
+// and passes it to delegate. Incoming messages have no size limit. The connection
+// closes when delegate returns.
+func Websocket(delegate func(c *WebsocketConn)) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		upgrader := websocket.Upgrader{
 			ReadBufferSize:  1024,
@@ -411,18 +453,19 @@ func Websocket(delegate func(c *websocket.Conn)) func(w http.ResponseWriter, r *
 			http.Error(w, msg, http.StatusInternalServerError)
 			return
 		}
-		defer func() { _ = c.Close() }()
-		delegate(c)
+		conn := &WebsocketConn{conn: c}
+		defer func() { _ = conn.Close() }()
+		delegate(conn)
 	}
 }
 
 // RTMServerSendGoodbye send a goodbye event
-func RTMServerSendGoodbye(c *websocket.Conn) error {
+func RTMServerSendGoodbye(c *WebsocketConn) error {
 	return c.WriteJSON(slack.Event{Type: "goodbye"})
 }
 
 // RTMRespEventType retrieve the event type from the next message
-func RTMRespEventType(c *websocket.Conn) (t string, m json.RawMessage, err error) {
+func RTMRespEventType(c *WebsocketConn) (t string, m json.RawMessage, err error) {
 	var (
 		evt slack.Event
 	)
@@ -439,7 +482,7 @@ func RTMRespEventType(c *websocket.Conn) (t string, m json.RawMessage, err error
 }
 
 // RTMRespPong decode a ping and respond with a pong event.
-func RTMRespPong(c *websocket.Conn, m json.RawMessage) (err error) {
+func RTMRespPong(c *WebsocketConn, m json.RawMessage) (err error) {
 	var (
 		ping slack.Ping
 		pong slack.Pong

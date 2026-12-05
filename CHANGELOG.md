@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `slack.FunctionCompleteSuccessRequest.Outputs` is now `map[string]any`. Calls that
 > only use `FunctionCompleteSuccessRequestOptionOutput` still compile.
 >
+> **No exported API of the RTM and Socket Mode clients, or slacktest, uses
+> `github.com/gorilla/websocket` types.** `slack.RTMOptionDialer` and
+> `socketmode.OptionDialer` are replaced by `slack.RTMOptionDialHTTPClient` and
+> `socketmode.OptionDialHTTPClient`, which take an `*http.Client`. `slacktest.Websocket`,
+> `RTMServerSendGoodbye`, `RTMRespEventType`, and `RTMRespPong` take a
+> `*slacktest.WebsocketConn`. WebSocket errors are `*slack.WebSocketCloseError` and
+> `slack.ErrWebSocketMessageTooBig` instead of gorilla's types, so `errors.As` and
+> `errors.Is` checks against gorilla still compile but never match.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -173,6 +182,72 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   options, no longer compiles; use `map[string]any`, or set outputs with
   `FunctionCompleteSuccessRequestOptionOutput` or
   `FunctionCompleteSuccessRequestOptionOutputs`.
+- **Breaking:** No exported API of the RTM and Socket Mode clients, or slacktest, uses
+  `github.com/gorilla/websocket` types, so a later change of WebSocket library won't
+  break callers.
+
+  `slack.RTMOptionDialer` and `socketmode.OptionDialer` are removed. Use
+  `slack.RTMOptionDialHTTPClient` and `socketmode.OptionDialHTTPClient`, and move the
+  dialer's settings to an `*http.Client`:
+
+  ```go
+  // Before
+  socketmode.OptionDialer(&websocket.Dialer{
+      Proxy:            http.ProxyURL(proxyURL),
+      NetDialContext:   dialContext,
+      TLSClientConfig:  tlsConfig,
+      HandshakeTimeout: 30 * time.Second,
+      Jar:              jar,
+  })
+  // After
+  socketmode.OptionDialHTTPClient(&http.Client{
+      Transport: &http.Transport{
+          Proxy:           http.ProxyURL(proxyURL),
+          DialContext:     dialContext,
+          TLSClientConfig: tlsConfig,
+      },
+      Timeout: 30 * time.Second, // bounds only the handshake
+      Jar:     jar,
+  })
+  ```
+
+  The handshake uses the Transport's `Proxy`, `DialContext`, `DialTLSContext`, and
+  `TLSClientConfig`, so the Transport must be an `*http.Transport`. As for `http.Client`,
+  a zero `Timeout` means no timeout, as a zero `HandshakeTimeout` did. Compression, buffer
+  sizes, and subprotocols have no replacement. Without a client, both clients still use
+  the proxy from the environment and give up on the handshake after 45 seconds.
+
+  `slacktest.Websocket` passes a `*slacktest.WebsocketConn` to its callback, and
+  `RTMServerSendGoodbye`, `RTMRespEventType`, and `RTMRespPong` take one. It has
+  `ReadJSON`, `WriteJSON`, and `Close`, so most callbacks only change their parameter
+  type. Replace `websocket.IsUnexpectedCloseError(err)` with
+  `errors.Is(err, slacktest.ErrWebsocketClosed)`. There are no read deadlines; call
+  `Close` from another goroutine to stop a read.
+
+  WebSocket errors in `DisconnectedEvent.Cause`, `IncomingEventError.ErrorObj`,
+  `ConnectionErrorEvent.ErrorObj`, `OutgoingErrorEvent.ErrorObj`, and
+  `socketmode.ErrorWriteFailed.Cause` no longer expose the library:
+
+  ```go
+  // Before
+  var closeErr *websocket.CloseError
+  if errors.As(ev.Cause, &closeErr) {
+      log.Println(closeErr.Code, closeErr.Text)
+  }
+  if errors.Is(err, websocket.ErrReadLimit) { /* ... */ }
+  // After
+  var closeErr *slack.WebSocketCloseError
+  if errors.As(ev.Cause, &closeErr) {
+      log.Println(closeErr.Code, closeErr.Reason)
+  }
+  if errors.Is(err, slack.ErrWebSocketMessageTooBig) { /* ... */ }
+  ```
+
+  A connection that drops without a close frame no longer reports gorilla's status 1006;
+  its error matches `io.EOF`. A handshake that the server answers with another status
+  than 101 fails with an error that names the status, instead of
+  `websocket.ErrBadHandshake`. Other errors, such as network and context errors, are
+  unchanged.
 - GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
   no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
   arguments go in the query string.

@@ -15,6 +15,7 @@ import (
 	"github.com/slack-go/slack"
 	"github.com/slack-go/slack/internal/backoff"
 	"github.com/slack-go/slack/internal/redact"
+	"github.com/slack-go/slack/internal/wsconn"
 	"github.com/slack-go/slack/slackevents"
 )
 
@@ -294,16 +295,15 @@ func (smc *Client) openAndDial(ctx context.Context, additionalPingHandler func(s
 	// Only use HTTPS for connections to prevent MITM attacks on the connection.
 	upgradeHeader := http.Header{}
 	upgradeHeader.Add("Origin", "https://api.slack.com")
-	dialer := &websocket.Dialer{
-		Proxy:            http.ProxyFromEnvironment,
-		HandshakeTimeout: defaultHandshakeTimeout,
-		WriteBufferSize:  defaultWriteBufferSize,
+	if smc.dialClient != nil {
+		smc.Debugf("Using custom WebSocket HTTP client")
 	}
-	if smc.dialer != nil {
-		smc.Debugf("Using custom websocket dialer")
-		dialer = smc.dialer
-	}
-	conn, resp, err := dialer.DialContext(ctx, url, upgradeHeader)
+	conn, resp, err := wsconn.Dial(ctx, url, wsconn.Options{
+		HTTPClient:      smc.dialClient,
+		Header:          upgradeHeader,
+		ReadLimit:       smc.readLimit,
+		WriteBufferSize: defaultWriteBufferSize,
+	})
 	if err != nil {
 		smc.Debugf("Failed to dial to the websocket: %s", err)
 		if resp != nil {
@@ -314,7 +314,6 @@ func (smc *Client) openAndDial(ctx context.Context, additionalPingHandler func(s
 	if resp != nil && resp.Body != nil {
 		_ = resp.Body.Close()
 	}
-	conn.SetReadLimit(smc.readLimit)
 	if additionalPingHandler == nil {
 		additionalPingHandler = func(_ string) error { return nil }
 	}
@@ -472,9 +471,9 @@ func unsafeWriteSocketModeResponse(conn *websocket.Conn, res *Response) error {
 	// marshaling twice. Fall back to WriteJSON for responses that
 	// bypassed SendCtx.
 	if res.rawJSON != nil {
-		return conn.WriteMessage(websocket.TextMessage, res.rawJSON)
+		return wsconn.Err(conn.WriteMessage(websocket.TextMessage, res.rawJSON))
 	}
-	return conn.WriteJSON(res)
+	return wsconn.Err(conn.WriteJSON(res))
 }
 
 func newEvent(tpe EventType, data any, req ...*Request) Event {
@@ -572,13 +571,11 @@ func (smc *Client) receiveMessagesInto(ctx context.Context, conn *websocket.Conn
 	defer smc.Debugf("Finished to receive message")
 
 	event := json.RawMessage{}
-	err := conn.ReadJSON(&event)
+	err := wsconn.Err(conn.ReadJSON(&event))
 	if err != nil {
-		// check if the connection was closed.
-		// This version of the gorilla/websocket package also does a type assertion
-		// on the error, rather than unwrapping it, so we'll do the unwrapping then pass
-		// the unwrapped error
-		if wsErr, ok := errors.AsType[*websocket.CloseError](err); ok && websocket.IsUnexpectedCloseError(wsErr) {
+		// A close frame from Slack, or a connection that ends without one, ends the
+		// connection quietly.
+		if _, closed := errors.AsType[*slack.WebSocketCloseError](err); closed || errors.Is(err, io.EOF) {
 			return err
 		}
 

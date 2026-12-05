@@ -65,14 +65,14 @@ func TestRunContextWaitsForMessageReceiver(t *testing.T) {
 				Body:       io.NopCloser(strings.NewReader(fmt.Sprintf(`{"ok":true,"url":%q}`, wsURL))),
 			}, nil
 		})
-		dialer := &websocket.Dialer{NetDialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dialClient := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			conn, err := (&net.Dialer{}).DialContext(ctx, network, addr)
 			if err != nil {
 				return nil, err
 			}
 			return &delayedReadConn{Conn: conn, failed: failed, release: release}, nil
-		}}
-		client := New(slack.New("token", slack.OptionHTTPClient(transport)), OptionDialer(dialer))
+		}}}
+		client := New(slack.New("token", slack.OptionHTTPClient(transport)), OptionDialHTTPClient(dialClient))
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var runError error

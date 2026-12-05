@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
+
+	"github.com/slack-go/slack/internal/wstest"
 )
 
 func TestRTMGetInfoZeroValue(t *testing.T) {
@@ -225,13 +228,20 @@ func TestRTMIncomingEventsEmptyFrames(t *testing.T) {
 			rtm.forcePing = make(chan bool, len(tt.frames))
 			events := make(chan json.RawMessage, len(tt.frames))
 			err = rtm.handleIncomingEvents(context.Background(), conn, events)
-			var closeErr *websocket.CloseError
-			require.ErrorAs(t, err, &closeErr)
-			require.Equal(t, websocket.CloseNormalClosure, closeErr.Code)
+			requireCloseStatus(t, err, 1000)
 			require.Len(t, events, len(tt.messages))
 			for _, message := range tt.messages {
 				require.JSONEq(t, message, string(<-events))
 			}
 		})
 	}
+}
+
+// requireCloseStatus checks that err reports a close frame with code.
+func requireCloseStatus(t *testing.T, err error, code int) {
+	t.Helper()
+	closeErr, ok := errors.AsType[*WebSocketCloseError](err)
+	require.True(t, ok, "want a close frame, got %v", err)
+	require.Equal(t, code, closeErr.Code)
+	wstest.RequireNoLibraryError(t, err)
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/slack-go/slack"
+	"github.com/slack-go/slack/internal/wstest"
 )
 
 func TestSocketModeReadLimit(t *testing.T) {
@@ -31,7 +32,7 @@ func TestSocketModeReadLimit(t *testing.T) {
 		{name: "at limit", options: []Option{OptionReadLimit(limit)}, size: limit},
 		{name: "over limit", options: []Option{OptionReadLimit(limit)}, size: limit + 1, wantLimit: true},
 		{name: "fragmented over limit", options: []Option{OptionReadLimit(limit)}, size: limit + 1, fragmented: true, wantLimit: true},
-		{name: "custom dialer", options: []Option{OptionReadLimit(limit), OptionDialer(&websocket.Dialer{})}, size: limit + 1, wantLimit: true},
+		{name: "custom HTTP client", options: []Option{OptionReadLimit(limit), OptionDialHTTPClient(&http.Client{})}, size: limit + 1, wantLimit: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			const prefix = `{"type":"hello","padding":"`
@@ -74,7 +75,8 @@ func TestSocketModeReadLimit(t *testing.T) {
 				err = client.receiveMessagesInto(ctx, conn, events)
 				conn.Close()
 				if tt.wantLimit {
-					require.ErrorIs(t, err, websocket.ErrReadLimit)
+					require.ErrorIs(t, err, slack.ErrWebSocketMessageTooBig)
+					wstest.RequireNoLibraryError(t, err)
 					require.Empty(t, events, "oversized messages must not reach handlers")
 				} else {
 					require.NoError(t, err)

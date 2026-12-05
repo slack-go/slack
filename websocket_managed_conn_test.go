@@ -13,7 +13,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -63,7 +62,7 @@ func TestRTMGoodbye(t *testing.T) {
 	// Set up the test server.
 	testServer := slacktest.NewTestServer(
 		func(c slacktest.Customize) {
-			c.Handle("/ws", slacktest.Websocket(func(conn *websocket.Conn) {
+			c.Handle("/ws", slacktest.Websocket(func(conn *slacktest.WebsocketConn) {
 				if err := slacktest.RTMServerSendGoodbye(conn); err != nil {
 					log.Println("failed to send goodbye", err)
 				}
@@ -125,12 +124,12 @@ func TestRTMDeadConnection(t *testing.T) {
 			// Count before the handshake: the client can connect and stop before a
 			// callback that runs after the handshake gets to count.
 			first := connections.Add(1) == 1
-			slacktest.Websocket(func(conn *websocket.Conn) {
+			slacktest.Websocket(func(conn *slacktest.WebsocketConn) {
 				if first {
 					return // Close the first connection immediately after the handshake.
 				}
 				// Keep the replacement open until the client disconnects.
-				_, _, _ = conn.ReadMessage()
+				_ = conn.ReadJSON(&json.RawMessage{})
 			})(w, r)
 		})
 	})

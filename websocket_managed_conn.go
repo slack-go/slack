@@ -15,6 +15,7 @@ import (
 
 	"github.com/slack-go/slack/internal/backoff"
 	"github.com/slack-go/slack/internal/errorsx"
+	"github.com/slack-go/slack/internal/wsconn"
 )
 
 // UnmappedError represents the error that occurs when there is no mapping between a given event name
@@ -230,17 +231,16 @@ func (rtm *RTM) startRTMAndDial(useRTMStart bool) (info *Info, _ *websocket.Conn
 	if upgradeHeader.Get("Origin") == "" {
 		upgradeHeader.Set("Origin", "https://api.slack.com")
 	}
-	dialer := websocket.DefaultDialer
-	if rtm.dialer != nil {
-		dialer = rtm.dialer
-	}
-	conn, _, err := dialer.Dial(url, upgradeHeader)
+	conn, _, err := wsconn.Dial(context.Background(), url, wsconn.Options{
+		HTTPClient: rtm.dialClient,
+		Header:     upgradeHeader,
+		ReadLimit:  rtm.readLimit,
+	})
 	if err != nil {
 		rtm.Debugf("Failed to dial to the websocket: %s", err)
 		return nil, nil, err
 	}
-	conn.SetReadLimit(rtm.readLimit)
-	return info, conn, err
+	return info, conn, nil
 }
 
 // killConnection closes the active websocket and emits a disconnection event.
@@ -250,7 +250,7 @@ func (rtm *RTM) killConnection(intentional bool, cause error) (err error) {
 	rtm.Debugln("killing connection", cause)
 
 	if rtm.conn != nil {
-		err = rtm.conn.Close()
+		err = wsconn.Err(rtm.conn.Close())
 	}
 
 	rtm.IncomingEvents <- RTMEvent{"disconnected", &DisconnectedEvent{Intentional: intentional, Cause: cause}}
@@ -330,7 +330,7 @@ func (rtm *RTM) sendWithDeadline(msg any) error {
 		return err
 	}
 	if err := rtm.conn.WriteJSON(msg); err != nil {
-		return err
+		return wsconn.Err(err)
 	}
 	// remove write deadline
 	return rtm.conn.SetWriteDeadline(time.Time{})
@@ -392,12 +392,14 @@ func (rtm *RTM) receiveIncomingEvent(ctx context.Context, conn *websocket.Conn, 
 			err = io.ErrUnexpectedEOF
 		}
 	}
+	err = wsconn.Err(err)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 
-	// check if the connection was closed.
-	if websocket.IsUnexpectedCloseError(err) {
+	// A close frame, or a connection that ends without one, is a disconnect rather
+	// than an incoming error.
+	if _, closed := errors.AsType[*WebSocketCloseError](err); closed || errors.Is(err, io.EOF) {
 		return err
 	}
 

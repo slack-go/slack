@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/slack-go/slack"
+	"github.com/slack-go/slack/internal/wstest"
 	"github.com/slack-go/slack/slacktest"
 )
 
@@ -71,7 +72,7 @@ func (c *truncatedConn) Read(p []byte) (int, error) {
 // panicked with "repeated read on failed websocket connection".
 func TestRunMessageReceiverGivesUpOnTruncatedStream(t *testing.T) {
 	srv := slacktest.NewTestServer(func(c slacktest.Customize) {
-		c.Handle("/ws", slacktest.Websocket(func(*websocket.Conn) {}))
+		c.Handle("/ws", slacktest.Websocket(func(*slacktest.WebsocketConn) {}))
 	})
 	srv.Start()
 	t.Cleanup(srv.Stop)
@@ -135,9 +136,7 @@ func TestRunMessageReceiverKeepsGoingAfterRecoverableFrame(t *testing.T) {
 	sink := make(chan json.RawMessage, 2)
 	err := receive(conn, sink)
 
-	closeErr, ok := errors.AsType[*websocket.CloseError](err)
-	require.True(t, ok, "the loop must end on the close frame, got: %v", err)
-	assert.Equal(t, websocket.CloseNormalClosure, closeErr.Code)
+	requireCloseStatus(t, err, 1000)
 	require.Len(t, sink, 2)
 	assert.JSONEq(t, `{"type":"hello"}`, string(<-sink))
 	assert.JSONEq(t, `{"type":"disconnect"}`, string(<-sink))
@@ -151,4 +150,13 @@ func TestIgnoredReadErrorUnwraps(t *testing.T) {
 	ignorable, ok := errors.AsType[ignoredReadError](err)
 	require.True(t, ok)
 	assert.Equal(t, io.ErrUnexpectedEOF, ignorable.err)
+}
+
+// requireCloseStatus checks that err reports a close frame with code.
+func requireCloseStatus(t *testing.T, err error, code int) {
+	t.Helper()
+	closeErr, ok := errors.AsType[*slack.WebSocketCloseError](err)
+	require.True(t, ok, "want a close frame, got %v", err)
+	require.Equal(t, code, closeErr.Code)
+	wstest.RequireNoLibraryError(t, err)
 }
