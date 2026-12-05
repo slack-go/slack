@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -13,8 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/require"
+
+	"github.com/slack-go/slack/internal/wstest"
+
+	"github.com/slack-go/slack/internal/wsconn"
 )
 
 func TestRTMGetInfoZeroValue(t *testing.T) {
@@ -107,20 +112,22 @@ func TestRTMGroupRenameEventTimestamp(t *testing.T) {
 	}
 }
 
+type tlsConnContextKey struct{}
+
 func TestRTMIncomingEventsTruncatedStream(t *testing.T) {
-	upgrader := websocket.Upgrader{}
 	truncate := make(chan struct{})
-	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := upgrader.Upgrade(w, r, nil)
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		tlsConn := r.Context().Value(tlsConnContextKey{}).(*tls.Conn)
+		conn, err := websocket.Accept(w, r, nil)
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.CloseNow() }()
 		<-truncate
 		// End the TCP write side partway through a TLS record header, while
 		// leaving the read side open to accept the client's ping messages.
-		tcp := conn.UnderlyingConn().(*tls.Conn).NetConn().(*net.TCPConn)
+		tcp := tlsConn.NetConn().(*net.TCPConn)
 		if _, err := tcp.Write([]byte{0x17, 0x03}); err != nil {
 			t.Error(err)
 			return
@@ -132,20 +139,22 @@ func TestRTMIncomingEventsTruncatedStream(t *testing.T) {
 		// Keep accepting pings: a successful write does not establish that the
 		// client's read side is healthy.
 		for {
-			if _, _, err := conn.ReadMessage(); err != nil {
+			if _, _, err := conn.Read(r.Context()); err != nil {
 				return
 			}
 		}
 	}))
+	// The handler needs the TLS connection under the hijacked WebSocket.
+	server.Config.ConnContext = func(ctx context.Context, c net.Conn) context.Context {
+		return context.WithValue(ctx, tlsConnContextKey{}, c)
+	}
+	server.StartTLS()
 	t.Cleanup(server.Close)
 
-	dialer := websocket.Dialer{
-		TLSClientConfig: server.Client().Transport.(*http.Transport).TLSClientConfig.Clone(),
-	}
-	conn, _, err := dialer.Dial("wss"+strings.TrimPrefix(server.URL, "https"), nil)
+	conn, _, err := wsconn.Dial(context.Background(), "wss"+strings.TrimPrefix(server.URL, "https"), wsconn.Options{HTTPClient: server.Client()})
 	close(truncate)
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
+	t.Cleanup(func() { _ = conn.CloseNow() })
 
 	rtm := New("test-token").NewRTM()
 	t.Cleanup(func() { rtm.pingDeadman.Stop() })
@@ -157,7 +166,7 @@ func TestRTMIncomingEventsTruncatedStream(t *testing.T) {
 		for {
 			select {
 			case <-rtm.forcePing:
-				if err := conn.WriteJSON(Ping{Type: "ping"}); err != nil {
+				if err := wsconn.WriteJSON(ctx, conn, Ping{Type: "ping"}); err != nil {
 					return
 				}
 			case <-ctx.Done():
@@ -167,7 +176,7 @@ func TestRTMIncomingEventsTruncatedStream(t *testing.T) {
 	}()
 	t.Cleanup(func() {
 		cancel()
-		_ = conn.Close()
+		_ = conn.CloseNow()
 		<-pingDone
 	})
 
@@ -198,40 +207,49 @@ func TestRTMIncomingEventsEmptyFrames(t *testing.T) {
 		{name: "empty and incomplete frames between messages", frames: [][]byte{nil, []byte(hello), []byte(" "), []byte("{"), []byte(message)}, messages: []string{hello, message}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			upgrader := websocket.Upgrader{}
+			closed := make(chan error, 1)
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				conn, err := upgrader.Upgrade(w, r, nil)
+				conn, err := websocket.Accept(w, r, nil)
 				if err != nil {
 					t.Error(err)
 					return
 				}
-				defer conn.Close()
+				defer func() { _ = conn.CloseNow() }()
 				for _, frame := range tt.frames {
-					if err := conn.WriteMessage(websocket.TextMessage, frame); err != nil {
+					if err := conn.Write(r.Context(), websocket.MessageText, frame); err != nil {
 						return
 					}
 				}
-				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "done"))
+				closed <- conn.Close(websocket.StatusNormalClosure, "done")
 			}))
 			t.Cleanup(server.Close)
-			conn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(server.URL, "http"), nil)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), nil)
 			require.NoError(t, err)
-			t.Cleanup(func() { _ = conn.Close() })
-			require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+			t.Cleanup(func() { _ = conn.CloseNow() })
 
 			rtm := New("test-token").NewRTM()
 			t.Cleanup(func() { rtm.pingDeadman.Stop() })
 			// Buffer ping requests so the reader can run without a manager.
 			rtm.forcePing = make(chan bool, len(tt.frames))
 			events := make(chan json.RawMessage, len(tt.frames))
-			err = rtm.handleIncomingEvents(context.Background(), conn, events)
-			var closeErr *websocket.CloseError
-			require.ErrorAs(t, err, &closeErr)
-			require.Equal(t, websocket.CloseNormalClosure, closeErr.Code)
+			err = rtm.handleIncomingEvents(ctx, conn, events)
+			requireCloseStatus(t, err, 1000)
+			require.NoError(t, <-closed, "the client must answer the close frame")
 			require.Len(t, events, len(tt.messages))
 			for _, message := range tt.messages {
 				require.JSONEq(t, message, string(<-events))
 			}
 		})
 	}
+}
+
+// requireCloseStatus checks that err reports a close frame with code.
+func requireCloseStatus(t *testing.T, err error, code int) {
+	t.Helper()
+	closeErr, ok := errors.AsType[*WebSocketCloseError](err)
+	require.True(t, ok, "want a close frame, got %v", err)
+	require.Equal(t, code, closeErr.Code)
+	wstest.RequireNoLibraryError(t, err)
 }

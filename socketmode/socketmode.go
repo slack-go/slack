@@ -3,10 +3,9 @@ package socketmode
 import (
 	"context"
 	"log"
+	"net/http"
 	"os"
 	"time"
-
-	"github.com/gorilla/websocket"
 
 	"github.com/slack-go/slack"
 )
@@ -49,7 +48,6 @@ const (
 
 	websocketDefaultTimeout = 10 * time.Second
 	defaultMaxPingInterval  = 30 * time.Second
-	defaultHandshakeTimeout = 45 * time.Second
 
 	// maxResponseSize is Slack's server-side limit for Socket Mode WebSocket response
 	// messages (20KB). Responses at or above this size on the wire are silently dropped
@@ -57,20 +55,9 @@ const (
 	// verified using both this library and Slack's official Node SDK
 	// (@slack/socket-mode).
 	//
-	// Note: gorilla/websocket's WriteJSON adds a trailing newline (via
-	// json.Encoder.Encode), so the on-wire size is json.Marshal(response) + 1. The
-	// pre-flight check in SendCtx uses >= maxResponseSize on the json.Marshal output,
-	// which is equivalent to > maxResponseSize on the wire minus the newline —
-	// conservative by exactly 1 byte.
+	// Responses go out as the json.Marshal output in a single frame, which SendCtx
+	// checks against this limit.
 	maxResponseSize = 20 * 1024 // 20480 bytes
-
-	// defaultWriteBufferSize is the WebSocket write buffer size used when dialing Slack's
-	// Socket Mode endpoint. gorilla/websocket's default is 4096 bytes; messages exceeding
-	// the buffer are split into WebSocket continuation frames (I think). Slack's server
-	// does not reassemble continuation frames, causing silent message drops (this is my
-	// hypothesis from testing). We set this above Slack's 20KB response limit to ensure
-	// all valid messages are sent as single frames.
-	defaultWriteBufferSize = 32 * 1024
 )
 
 // Open calls the "apps.connections.open" endpoint and returns the provided URL and the
@@ -95,11 +82,20 @@ func (smc *Client) OpenContext(ctx context.Context) (info *slack.SocketModeConne
 // Option options for the managed Client.
 type Option func(client *Client)
 
-// OptionDialer takes a gorilla websocket Dialer and uses it as the
-// Dialer when opening the websocket for the Socket Mode connection.
-func OptionDialer(d *websocket.Dialer) Option {
+// OptionDialHTTPClient sets the HTTP client that opens the Socket Mode WebSocket
+// connection, on the first connect and every reconnect. Configure proxies, TLS, and
+// custom dialing on its Transport, which must return a writable response body for
+// the protocol switch, as [http.Transport] does. The client's Timeout bounds only the
+// opening handshake. As for [http.Client], a zero Timeout means no timeout: the
+// handshake runs until the context given to RunContext is done.
+//
+// The default client uses the proxy from the environment, as
+// [http.ProxyFromEnvironment] describes, and gives up on the handshake after 45
+// seconds. The client set with [slack.OptionHTTPClient] is used for Web API calls,
+// including apps.connections.open, not for the WebSocket.
+func OptionDialHTTPClient(client *http.Client) Option {
 	return func(smc *Client) {
-		smc.dialer = d
+		smc.dialClient = client
 	}
 }
 
@@ -107,8 +103,6 @@ func OptionDialer(d *websocket.Dialer) Option {
 // The default is unlimited; a non-positive limit also disables the limit.
 // The limit applies to each message, including all fragments, on every connection.
 // Exceeding it closes the connection and triggers the normal reconnect handling.
-// With compression enabled through a custom dialer, the limit counts compressed
-// bytes and does not bound the size after decompression.
 func OptionReadLimit(limit int64) Option {
 	return func(smc *Client) {
 		smc.readLimit = limit

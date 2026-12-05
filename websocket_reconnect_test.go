@@ -1,8 +1,8 @@
 package slack_test
 
 import (
-	"bufio"
-	"net"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -10,10 +10,11 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/require"
 
 	"github.com/slack-go/slack"
+	"github.com/slack-go/slack/internal/wstest"
 	"github.com/slack-go/slack/slacktest"
 )
 
@@ -31,7 +32,7 @@ func TestRTMReconnectKeepsReplacementConnection(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var connections atomic.Int32
-				dialer := pipeWebsocketDialer(t, slacktest.Websocket(func(conn *websocket.Conn) {
+				dialClient := wstest.PipeClient(t, slacktest.Websocket(func(conn *slacktest.WebsocketConn) {
 					failed := connections.Add(1) <= test.failedConnections
 					if failed && test.goodbye {
 						if err := slacktest.RTMServerSendGoodbye(conn); err != nil {
@@ -59,7 +60,7 @@ func TestRTMReconnectKeepsReplacementConnection(t *testing.T) {
 					_, _ = w.Write([]byte(`{"ok":true,"url":"ws://slack.test/ws"}`))
 				})
 				api := slack.New(testToken, slack.OptionHTTPClient(client))
-				rtm := api.NewRTM(slack.RTMOptionDialer(dialer), slack.RTMOptionPingInterval(100*time.Millisecond))
+				rtm := api.NewRTM(slack.RTMOptionDialHTTPClient(dialClient), slack.RTMOptionPingInterval(100*time.Millisecond))
 				startRTMTestConnection(t, rtm)
 
 				deadline := time.NewTimer(10 * time.Second)
@@ -128,39 +129,39 @@ func startRTMTestConnection(t *testing.T, rtm *slack.RTM) {
 	})
 }
 
-// pipeWebsocketDialer runs a real WebSocket handshake over in-memory I/O so
-// the virtual clock can advance while both ends wait for frames.
-func pipeWebsocketDialer(t *testing.T, serve http.HandlerFunc) *websocket.Dialer {
-	t.Helper()
-	return &websocket.Dialer{
-		HandshakeTimeout: time.Second,
-		NetDial: func(_, _ string) (net.Conn, error) {
-			client, server := net.Pipe()
-			go func() {
-				defer server.Close()
-				rw := bufio.NewReadWriter(bufio.NewReader(server), bufio.NewWriter(server))
-				req, err := http.ReadRequest(rw.Reader)
-				if err != nil {
-					t.Errorf("read WebSocket upgrade request: %v", err)
-					return
-				}
-				serve(&pipeResponseWriter{
-					ResponseRecorder: httptest.NewRecorder(),
-					conn:             server,
-					rw:               rw,
-				}, req)
-			}()
-			return client, nil
-		},
+func TestRTMReportsCloseFrame(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/rtm.connect" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = fmt.Fprintf(w, `{"ok":true,"url":"ws://%s/ws"}`, r.Host)
+			return
+		}
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		_ = conn.Close(websocket.StatusGoingAway, "bye")
+	}))
+	t.Cleanup(server.Close)
+	rtm := slack.New(testToken, slack.OptionAPIURL(server.URL+"/")).NewRTM()
+	startRTMTestConnection(t, rtm)
+
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case event := <-rtm.IncomingEvents:
+			disconnected, ok := event.Data.(*slack.DisconnectedEvent)
+			if !ok {
+				continue
+			}
+			closeErr, ok := errors.AsType[*slack.WebSocketCloseError](disconnected.Cause)
+			require.True(t, ok, "want a close frame, got %v", disconnected.Cause)
+			require.Equal(t, &slack.WebSocketCloseError{Code: 1001, Reason: "bye"}, closeErr)
+			wstest.RequireNoLibraryError(t, disconnected.Cause)
+			return
+		case <-timeout:
+			t.Fatal("timed out waiting for the disconnect")
+		}
 	}
-}
-
-type pipeResponseWriter struct {
-	*httptest.ResponseRecorder
-	conn net.Conn
-	rw   *bufio.ReadWriter
-}
-
-func (w *pipeResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	return w.conn, w.rw, nil
 }

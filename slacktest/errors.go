@@ -11,4 +11,7 @@ const (
 	ErrPassedEmptyServerAddr = errorsx.String("Passed an empty server address")
 	// ErrNoQueuesRegisteredForServer is the error when there are no queues for a server in the hub
 	ErrNoQueuesRegisteredForServer = errorsx.String("No queues registered for server")
+	// ErrWebsocketClosed is wrapped by WebsocketConn.ReadJSON when the connection is
+	// closed or broken
+	ErrWebsocketClosed = errorsx.String("websocket connection closed")
 )

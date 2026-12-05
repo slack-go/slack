@@ -1,6 +1,7 @@
 package socketmode
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -12,7 +13,7 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/require"
 
 	"github.com/slack-go/slack"
@@ -22,17 +23,30 @@ type socketModeHTTPClientFunc func(*http.Request) (*http.Response, error)
 
 func (f socketModeHTTPClientFunc) Do(r *http.Request) (*http.Response, error) { return f(r) }
 
+// delayedReadConn holds a failed read until release is closed. It closes reading
+// when a read starts after the handshake response, so the test can cancel while the
+// receiver is inside a network read.
 type delayedReadConn struct {
 	net.Conn
-	failed  chan struct{}
-	release <-chan struct{}
-	once    sync.Once
+	reading     chan struct{}
+	failed      chan struct{}
+	release     <-chan struct{}
+	handshake   []byte
+	readingOnce sync.Once
+	failedOnce  sync.Once
 }
 
 func (c *delayedReadConn) Read(p []byte) (int, error) {
+	handshakeDone := bytes.Contains(c.handshake, []byte("\r\n\r\n"))
+	if handshakeDone {
+		c.readingOnce.Do(func() { close(c.reading) })
+	}
 	n, err := c.Conn.Read(p)
+	if !handshakeDone {
+		c.handshake = append(c.handshake, p[:n]...)
+	}
 	if err != nil {
-		c.once.Do(func() { close(c.failed) })
+		c.failedOnce.Do(func() { close(c.failed) })
 		<-c.release
 	}
 	return n, err
@@ -41,13 +55,12 @@ func (c *delayedReadConn) Read(p []byte) (int, error) {
 func TestRunContextWaitsForMessageReceiver(t *testing.T) {
 	stopServer := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
-		conn, err := upgrader.Upgrade(w, r, nil)
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 		if err != nil {
 			t.Errorf("upgrade local WebSocket: %v", err)
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.CloseNow() }()
 		<-stopServer
 	}))
 	defer server.Close()
@@ -55,7 +68,7 @@ func TestRunContextWaitsForMessageReceiver(t *testing.T) {
 	wsURL := "ws" + strings.TrimPrefix(server.URL, "http")
 
 	synctest.Test(t, func(t *testing.T) {
-		failed, release := make(chan struct{}), make(chan struct{})
+		reading, failed, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
 		var releaseOnce sync.Once
 		defer releaseOnce.Do(func() { close(release) })
 		transport := socketModeHTTPClientFunc(func(*http.Request) (*http.Response, error) {
@@ -65,14 +78,14 @@ func TestRunContextWaitsForMessageReceiver(t *testing.T) {
 				Body:       io.NopCloser(strings.NewReader(fmt.Sprintf(`{"ok":true,"url":%q}`, wsURL))),
 			}, nil
 		})
-		dialer := &websocket.Dialer{NetDialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+		dialClient := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
 			conn, err := (&net.Dialer{}).DialContext(ctx, network, addr)
 			if err != nil {
 				return nil, err
 			}
-			return &delayedReadConn{Conn: conn, failed: failed, release: release}, nil
-		}}
-		client := New(slack.New("token", slack.OptionHTTPClient(transport)), OptionDialer(dialer))
+			return &delayedReadConn{Conn: conn, reading: reading, failed: failed, release: release}, nil
+		}}}
+		client := New(slack.New("token", slack.OptionHTTPClient(transport)), OptionDialHTTPClient(dialClient))
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		var runError error
@@ -87,6 +100,9 @@ func TestRunContextWaitsForMessageReceiver(t *testing.T) {
 				break
 			}
 		}
+		// A receiver that hasn't started reading can return as soon as ctx is
+		// canceled, so cancel only once it is inside a read.
+		<-reading
 		cancel()
 		<-failed
 		synctest.Wait()

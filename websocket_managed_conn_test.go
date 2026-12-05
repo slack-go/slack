@@ -13,7 +13,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -63,7 +62,7 @@ func TestRTMGoodbye(t *testing.T) {
 	// Set up the test server.
 	testServer := slacktest.NewTestServer(
 		func(c slacktest.Customize) {
-			c.Handle("/ws", slacktest.Websocket(func(conn *websocket.Conn) {
+			c.Handle("/ws", slacktest.Websocket(func(conn *slacktest.WebsocketConn) {
 				if err := slacktest.RTMServerSendGoodbye(conn); err != nil {
 					log.Println("failed to send goodbye", err)
 				}
@@ -125,12 +124,12 @@ func TestRTMDeadConnection(t *testing.T) {
 			// Count before the handshake: the client can connect and stop before a
 			// callback that runs after the handshake gets to count.
 			first := connections.Add(1) == 1
-			slacktest.Websocket(func(conn *websocket.Conn) {
+			slacktest.Websocket(func(conn *slacktest.WebsocketConn) {
 				if first {
 					return // Close the first connection immediately after the handshake.
 				}
 				// Keep the replacement open until the client disconnects.
-				_, _, _ = conn.ReadMessage()
+				_ = conn.ReadJSON(&json.RawMessage{})
 			})(w, r)
 		})
 	})
@@ -165,14 +164,20 @@ func TestRTMDeadConnection(t *testing.T) {
 
 	timeout := time.NewTimer(5 * time.Second)
 	defer timeout.Stop()
+	stopping := false
 	nextLifecycleEvent := func() any {
 		t.Helper()
 		for {
 			select {
 			case event := <-rtm.IncomingEvents:
-				switch event.Data.(type) {
+				switch ev := event.Data.(type) {
 				case *slack.ConnectedEvent, *slack.DisconnectedEvent:
 					return event.Data
+				case *slack.IncomingEventError:
+					// Disconnect closes the connection under the reader, which reports it.
+					if !stopping {
+						t.Errorf("a dropped connection is not an incoming error: %v", ev.ErrorObj)
+					}
 				}
 			case <-timeout.C:
 				t.Fatal("timed out waiting for an RTM connection event")
@@ -188,6 +193,7 @@ func TestRTMDeadConnection(t *testing.T) {
 	require.IsType(t, &slack.ConnectedEvent{}, replacement)
 	require.Equal(t, 1, replacement.(*slack.ConnectedEvent).ConnectionCount)
 
+	stopping = true
 	stop()
 	stopped := nextLifecycleEvent()
 	require.IsType(t, &slack.DisconnectedEvent{}, stopped)

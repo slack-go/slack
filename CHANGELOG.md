@@ -29,17 +29,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `slack.FunctionCompleteSuccessRequest.Outputs` is now `map[string]any`. Calls that
 > only use `FunctionCompleteSuccessRequestOptionOutput` still compile.
 >
+> **The RTM and Socket Mode clients, and slacktest, move from `github.com/gorilla/websocket`
+> to `github.com/coder/websocket`, and no exported API uses either library's types.**
+> `slack.RTMOptionDialer` and `socketmode.OptionDialer` are replaced by
+> `slack.RTMOptionDialHTTPClient` and `socketmode.OptionDialHTTPClient`, which take an
+> `*http.Client`. `slacktest.Websocket`, `RTMServerSendGoodbye`, `RTMRespEventType`, and
+> `RTMRespPong` take a `*slacktest.WebsocketConn`. WebSocket errors are
+> `*slack.WebSocketCloseError` and `slack.ErrWebSocketMessageTooBig` instead of gorilla's
+> types, so `errors.As` and `errors.Is` checks against gorilla still compile but never match.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
 
-- Pin `github.com/gorilla/websocket` to `v1.5.4-0.20240701034025-d67f41855da4` so
-  Socket Mode and RTM clients generate WebSocket mask keys with `crypto/rand` instead of
-  `math/rand` ([GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278)). No tagged
-  gorilla/websocket release includes the fix yet. The pinned commit imports
-  `golang.org/x/net/proxy`, which v1.5.3 bundled, so `golang.org/x/net` is now an indirect
-  dependency. It's at v0.62.0, not the v0.26.0 the commit asks for, which has known
-  advisories. x/net v0.62.0 needs `go 1.26.0`, so the `go` directive moves from `1.26`.
+- Socket Mode and RTM clients generate WebSocket mask keys with `crypto/rand` instead of
+  `math/rand` ([GO-2026-6278](https://pkg.go.dev/vuln/GO-2026-6278)). They now use
+  `github.com/coder/websocket`; no tagged `github.com/gorilla/websocket` release includes
+  the fix. See the WebSocket entry under Changed.
 
 ### Added
 
@@ -173,6 +179,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   options, no longer compiles; use `map[string]any`, or set outputs with
   `FunctionCompleteSuccessRequestOptionOutput` or
   `FunctionCompleteSuccessRequestOptionOutputs`.
+- **Breaking:** The RTM and Socket Mode clients, and slacktest, use
+  [`github.com/coder/websocket`](https://github.com/coder/websocket) instead of
+  `github.com/gorilla/websocket`, which no longer ships fixes. No exported API uses either
+  library's types, so a later change of WebSocket library won't break callers.
+
+  `slack.RTMOptionDialer` and `socketmode.OptionDialer` are removed. Use
+  `slack.RTMOptionDialHTTPClient` and `socketmode.OptionDialHTTPClient`, and move the
+  dialer's settings to an `*http.Client`:
+
+  ```go
+  // Before
+  socketmode.OptionDialer(&websocket.Dialer{
+      Proxy:            http.ProxyURL(proxyURL),
+      NetDialContext:   dialContext,
+      TLSClientConfig:  tlsConfig,
+      HandshakeTimeout: 30 * time.Second,
+      Jar:              jar,
+  })
+  // After
+  socketmode.OptionDialHTTPClient(&http.Client{
+      Transport: &http.Transport{
+          Proxy:           http.ProxyURL(proxyURL),
+          DialContext:     dialContext,
+          TLSClientConfig: tlsConfig,
+      },
+      Timeout: 30 * time.Second, // bounds only the handshake
+      Jar:     jar,
+  })
+  ```
+
+  The transport must return a writable body for the `101 Switching Protocols` response,
+  as `*http.Transport` does; a `RoundTripper` that replaces response bodies fails the
+  handshake. As for `http.Client`, a zero `Timeout` means no timeout, as a zero
+  `HandshakeTimeout` did. Compression, buffer sizes, and subprotocols have no replacement.
+  Without a client, both clients still use the proxy from the environment and give up on
+  the handshake after 45 seconds.
+
+  `slacktest.Websocket` passes a `*slacktest.WebsocketConn` to its callback, and
+  `RTMServerSendGoodbye`, `RTMRespEventType`, and `RTMRespPong` take one. It has
+  `ReadJSON`, `WriteJSON`, and `Close`, so most callbacks only change their parameter
+  type. Replace `websocket.IsUnexpectedCloseError(err)` with
+  `errors.Is(err, slacktest.ErrWebsocketClosed)`. There are no read deadlines; call
+  `Close` from another goroutine to stop a read.
+
+  WebSocket errors in `DisconnectedEvent.Cause`, `IncomingEventError.ErrorObj`,
+  `ConnectionErrorEvent.ErrorObj`, `OutgoingErrorEvent.ErrorObj`, and
+  `socketmode.ErrorWriteFailed.Cause` no longer expose either library:
+
+  ```go
+  // Before
+  var closeErr *websocket.CloseError
+  if errors.As(ev.Cause, &closeErr) {
+      log.Println(closeErr.Code, closeErr.Text)
+  }
+  if errors.Is(err, websocket.ErrReadLimit) { /* ... */ }
+  // After
+  var closeErr *slack.WebSocketCloseError
+  if errors.As(ev.Cause, &closeErr) {
+      log.Println(closeErr.Code, closeErr.Reason)
+  }
+  if errors.Is(err, slack.ErrWebSocketMessageTooBig) { /* ... */ }
+  ```
+
+  A connection that drops without a close frame no longer reports gorilla's status 1006;
+  its error matches `io.EOF` or `io.ErrUnexpectedEOF`. A handshake that the server answers
+  with another status than 101 fails with an error that names the status, instead of
+  `websocket.ErrBadHandshake`. Other errors, such as network and context errors, are
+  unchanged.
+- RTM messages are sent as one WebSocket frame without a trailing newline. Before, messages
+  larger than 4 KB were split into continuation frames.
+- Socket Mode reconnects as soon as a read fails partway through a message, and reports
+  the error as an `incoming_error` event. Before, it retried the read up to ten times.
+- Socket Mode reconnects when it can't answer a ping from Slack. Before, it logged the
+  failure in debug mode and kept the connection.
+- Socket Mode no longer reports `incoming_error` events for the closed connection when it
+  shuts down or reconnects.
+- A WebSocket write that times out after 10 seconds closes the connection, so RTM and
+  Socket Mode reconnect.
+- RTM and Socket Mode WebSocket handshakes follow HTTP redirects, as `http.Client` does.
+  Before, a redirect failed the handshake.
 - GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
   no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
   arguments go in the query string.
