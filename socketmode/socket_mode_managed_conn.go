@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 
 	"github.com/slack-go/slack"
 	"github.com/slack-go/slack/internal/backoff"
@@ -57,22 +57,20 @@ func (smc *Client) run(ctx context.Context, connectionCount int) error {
 	messages := make(chan json.RawMessage, 1)
 
 	pingChan := make(chan time.Time, 1)
-	pingHandler := func(_ string) error {
+	onPing := func(payload []byte) {
+		smc.Debugf("WebSocket ping message received: %s", payload)
 		select {
 		case pingChan <- time.Now():
 		default:
 		}
-
-		return nil
 	}
 
 	// Start trying to connect
 	// the returned err is already passed onto the Events channel
 	//
-	// We also configures an additional ping handler for the deadmanTimer that triggers a timeout when
-	// Slack did not send us WebSocket PING for more than Client.maxPingInterval.
-	// We can use `<-smc.pingTimeout.C` to wait for the timeout.
-	info, conn, err := smc.connect(ctx, connectionCount, pingHandler)
+	// onPing records each WebSocket PING from Slack, so the goroutine below can reconnect
+	// when Slack sends none for more than Client.maxPingInterval.
+	info, conn, err := smc.connect(ctx, connectionCount, onPing)
 	if err != nil {
 		// when the connection is unsuccessful its fatal, and we need to bail out.
 		smc.Debugf("Failed to connect with Socket Mode on try %d: %s", connectionCount, err)
@@ -137,13 +135,6 @@ func (smc *Client) run(ctx context.Context, connectionCount int) error {
 	pingInterval := smc.maxPingInterval
 
 	wg.Go(func() {
-		defer func() {
-			// Detect when the connection is dead and try close connection.
-			if err := conn.Close(); err != nil {
-				smc.Debugf("Failed to close connection: %v", err)
-			}
-		}()
-
 		done := ctx.Done()
 		var lastPing time.Time
 
@@ -174,7 +165,12 @@ func (smc *Client) run(ctx context.Context, connectionCount int) error {
 		}
 	})
 
+	// Canceling ctx closes the connection if a read or write is in progress. Close it
+	// here as well, without a close frame, once nothing else uses it.
 	wg.Wait()
+	if err := conn.CloseNow(); err != nil {
+		smc.Debugf("Failed to close connection: %v", err)
+	}
 
 	select {
 	case err = <-errc:
@@ -198,7 +194,7 @@ func (smc *Client) run(ctx context.Context, connectionCount int) error {
 // connect attempts to connect to the slack websocket API. It handles any
 // errors that occur while connecting and will return once a connection
 // has been successfully opened.
-func (smc *Client) connect(ctx context.Context, connectionCount int, additionalPingHandler func(string) error) (*slack.SocketModeConnection, *websocket.Conn, error) {
+func (smc *Client) connect(ctx context.Context, connectionCount int, onPing func(payload []byte)) (*slack.SocketModeConnection, *websocket.Conn, error) {
 	const (
 		errInvalidAuth      = "invalid_auth"
 		errInactiveAccount  = "account_inactive"
@@ -224,7 +220,7 @@ func (smc *Client) connect(ctx context.Context, connectionCount int, additionalP
 		}))
 
 		// attempt to start the connection
-		info, conn, err := smc.openAndDial(ctx, additionalPingHandler)
+		info, conn, err := smc.openAndDial(ctx, onPing)
 		if err == nil {
 			return info, conn, nil
 		}
@@ -278,7 +274,8 @@ func (smc *Client) connect(ctx context.Context, connectionCount int, additionalP
 // openAndDial attempts to open a Socket Mode connection and dial to the connection endpoint using WebSocket.
 // It returns the  full information returned by the "apps.connections.open" method on the
 // Slack API.
-func (smc *Client) openAndDial(ctx context.Context, additionalPingHandler func(string) error) (info *slack.SocketModeConnection, _ *websocket.Conn, err error) {
+// onPing is called for each WebSocket PING from Slack, before the client answers it.
+func (smc *Client) openAndDial(ctx context.Context, onPing func(payload []byte)) (info *slack.SocketModeConnection, _ *websocket.Conn, err error) {
 	var (
 		url string
 	)
@@ -298,11 +295,12 @@ func (smc *Client) openAndDial(ctx context.Context, additionalPingHandler func(s
 	if smc.dialClient != nil {
 		smc.Debugf("Using custom WebSocket HTTP client")
 	}
+	// The connection answers pings and close frames from Slack while it is read.
 	conn, resp, err := wsconn.Dial(ctx, url, wsconn.Options{
-		HTTPClient:      smc.dialClient,
-		Header:          upgradeHeader,
-		ReadLimit:       smc.readLimit,
-		WriteBufferSize: defaultWriteBufferSize,
+		HTTPClient: smc.dialClient,
+		Header:     upgradeHeader,
+		ReadLimit:  smc.readLimit,
+		OnPing:     onPing,
 	})
 	if err != nil {
 		smc.Debugf("Failed to dial to the websocket: %s", err)
@@ -311,37 +309,12 @@ func (smc *Client) openAndDial(ctx context.Context, additionalPingHandler func(s
 		}
 		return nil, nil, err
 	}
-	if resp != nil && resp.Body != nil {
-		_ = resp.Body.Close()
-	}
-	if additionalPingHandler == nil {
-		additionalPingHandler = func(_ string) error { return nil }
-	}
 
-	conn.SetPingHandler(func(appData string) error {
-		if err := additionalPingHandler(appData); err != nil {
-			return err
-		}
-
-		smc.handlePing(conn, appData)
-
-		return nil
-	})
-
-	// We don't need to conn.SetCloseHandler because the default handler is effective enough that
-	// it sends back the CLOSE message to the server and let conn.ReadJSON() fail with CloseError.
-	// The CloseError must be handled normally in our receiveMessagesInto function.
-	//
-	// conn.SetCloseHandler(func(code int, text string) error {
-	//  ...
-	// })
-
-	return info, conn, err
+	return info, conn, nil
 }
 
 // runResponseSender runs the handler that reads Socket Mode responses enqueued onto Client.socketModeResponses channel
-// and sends them one by one over the WebSocket connection.
-// Gorilla WebSocket is not goroutine safe hence this needs to be the single place you write to the WebSocket connection.
+// and sends them one by one, in order, over the WebSocket connection.
 func (smc *Client) runResponseSender(ctx context.Context, conn *websocket.Conn) error {
 	for {
 		select {
@@ -351,7 +324,7 @@ func (smc *Client) runResponseSender(ctx context.Context, conn *websocket.Conn) 
 		case res := <-smc.socketModeResponses:
 			smc.Debugf("Sending Socket Mode response with envelope ID %q", res.EnvelopeID)
 
-			if err := unsafeWriteSocketModeResponse(conn, res); err != nil {
+			if err := writeSocketModeResponse(ctx, conn, res); err != nil {
 				smc.Debugf("failed to write Socket Mode response for envelope ID %q: %v", res.EnvelopeID, err)
 				smc.sendEvent(ctx, newEvent(EventTypeErrorWriteFailed, &ErrorWriteFailed{
 					Cause:    err,
@@ -404,16 +377,14 @@ func (smc *Client) runRequestHandler(ctx context.Context, websocket chan json.Ra
 	}
 }
 
-// maxConsecutiveIgnoredReads is how many tolerated read errors in a row
+// maxConsecutiveIgnoredReads is how many unusable messages in a row
 // runMessageReceiver accepts before it gives up and lets the caller reconnect.
 //
-// A stray empty or malformed frame resets on the next good read. A stream that ends
-// mid-record instead fails every read with the same io.ErrUnexpectedEOF, and after
-// 1000 such reads gorilla/websocket panics ("repeated read on failed websocket
-// connection").
+// A stray empty or malformed message resets on the next good read. A connection that
+// only ever yields unusable messages is not worth keeping.
 const maxConsecutiveIgnoredReads = 10
 
-// ignoredReadError marks a read error that receiveMessagesInto tolerates: the frame is
+// ignoredReadError marks a message that receiveMessagesInto tolerates: the message is
 // unusable, but the connection itself may still be healthy.
 type ignoredReadError struct{ err error }
 
@@ -448,32 +419,19 @@ func (smc *Client) runMessageReceiver(ctx context.Context, conn *websocket.Conn,
 	}
 }
 
-// unsafeWriteSocketModeResponse sends a WebSocket message back to Slack.
-// WARNING: Call to this function must be serialized!
-//
-// Here's why - Gorilla WebSocket's write functions are not concurrency-safe.
-// That is, we must serialize all the writes to it with e.g. a goroutine or mutex.
-// We intentionally chose to use a goroutine, which makes it harder to propagate write errors to the caller,
-// but is more computationally efficient.
-//
-// See the below for more information on this topic:
-// https://stackoverflow.com/questions/43225340/how-to-ensure-concurrency-in-golang-gorilla-websocket-package
-func unsafeWriteSocketModeResponse(conn *websocket.Conn, res *Response) error {
-	// set a write deadline on the connection
-	if err := conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		return err
-	}
-
-	// Remove write deadline regardless of write succeeding or not
-	defer func() { _ = conn.SetWriteDeadline(time.Time{}) }()
+// writeSocketModeResponse sends a Socket Mode response back to Slack as a single
+// frame, giving up after 10 seconds. A write that times out closes the connection.
+func writeSocketModeResponse(ctx context.Context, conn *websocket.Conn, res *Response) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 
 	// Use pre-marshaled bytes from SendCtx when available to avoid
 	// marshaling twice. Fall back to WriteJSON for responses that
 	// bypassed SendCtx.
 	if res.rawJSON != nil {
-		return wsconn.Err(conn.WriteMessage(websocket.TextMessage, res.rawJSON))
+		return wsconn.Err(conn.Write(ctx, websocket.MessageText, res.rawJSON))
 	}
-	return wsconn.Err(conn.WriteJSON(res))
+	return wsconn.WriteJSON(ctx, conn, res)
 }
 
 func newEvent(tpe EventType, data any, req ...*Request) Event {
@@ -550,8 +508,8 @@ func (smc *Client) SendCtx(ctx context.Context, res Response) error {
 		smc.Debugf("Scheduling Socket Mode response for envelope ID %s: %s", res.EnvelopeID, redact.JSON(js))
 	}
 
-	// Store pre-marshaled bytes so unsafeWriteSocketModeResponse can use
-	// WriteMessage instead of WriteJSON, avoiding a second marshal.
+	// Store pre-marshaled bytes so writeSocketModeResponse doesn't marshal
+	// the response a second time.
 	res.rawJSON = js
 
 	select {
@@ -570,37 +528,36 @@ func (smc *Client) receiveMessagesInto(ctx context.Context, conn *websocket.Conn
 	smc.Debugf("Starting to receive message")
 	defer smc.Debugf("Finished to receive message")
 
-	event := json.RawMessage{}
-	err := wsconn.Err(conn.ReadJSON(&event))
+	_, message, err := conn.Read(ctx)
+	err = wsconn.Err(err)
 	if err != nil {
-		// A close frame from Slack, or a connection that ends without one, ends the
-		// connection quietly.
-		if _, closed := errors.AsType[*slack.WebSocketCloseError](err); closed || errors.Is(err, io.EOF) {
+		// A close frame from Slack, a connection that ends between messages, or a
+		// shutdown ends the connection quietly.
+		if _, closed := errors.AsType[*slack.WebSocketCloseError](err); closed || errors.Is(err, io.EOF) || ctx.Err() != nil {
 			return err
 		}
 
-		if errors.Is(err, io.ErrUnexpectedEOF) {
-			// Either a frame with no JSON value, which is harmless, or a stream that
-			// ended mid-record, which fails every later read. runMessageReceiver tells
-			// them apart by counting.
-			return ignoredReadError{err}
-		}
-
+		// Any other read error means the connection is broken: report it, then
+		// return it to force a reconnect.
 		smc.sendEvent(ctx, newEvent(EventTypeIncomingError, &slack.IncomingEventError{
 			ErrorObj: err,
 		}))
+		return err
+	}
 
-		// JSON unmarshal errors indicate a malformed message, not a broken
-		// connection — keep the connection alive.
-		_, isSyntaxErr := errors.AsType[*json.SyntaxError](err)
-		_, isTypeErr := errors.AsType[*json.UnmarshalTypeError](err)
-		if isSyntaxErr || isTypeErr {
+	event := json.RawMessage{}
+	if err := wsconn.DecodeJSON(message, &event); err != nil {
+		if errors.Is(err, io.ErrUnexpectedEOF) {
+			// A message with no JSON value, or a truncated one. runMessageReceiver
+			// gives up after too many in a row.
 			return ignoredReadError{err}
 		}
 
-		// All other errors from ReadJSON come from NextReader, and should
-		// kill the read loop and force a reconnect.
-		return err
+		// Malformed JSON is reported, but the connection stays up.
+		smc.sendEvent(ctx, newEvent(EventTypeIncomingError, &slack.IncomingEventError{
+			ErrorObj: err,
+		}))
+		return ignoredReadError{err}
 	}
 
 	select {
@@ -673,16 +630,4 @@ func (smc *Client) parseEvent(wsMsg json.RawMessage) (*Event, error) {
 	}
 
 	return &evt, nil
-}
-
-// handlePing handles an incoming 'PONG' message which should be in response to
-// a previously sent 'PING' message. This is then used to compute the
-// connection's latency.
-func (smc *Client) handlePing(conn *websocket.Conn, event string) {
-	smc.Debugf("WebSocket ping message received: %s", event)
-
-	// In WebSocket, we need to respond a PING from the server with a PONG with the same payload as the PING.
-	if err := conn.WriteControl(websocket.PongMessage, []byte(event), time.Now().Add(10*time.Second)); err != nil {
-		smc.Debugf("Failed writing WebSocket PONG message: %v", err)
-	}
 }

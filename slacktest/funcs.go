@@ -6,6 +6,8 @@ import (
 	"log"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"github.com/slack-go/slack"
 )
 
@@ -21,7 +23,7 @@ func (sts *Server) queueForWebsocket(s, hubname string) {
 // handlePendingMessages writes queued messages to c until done is closed. Every
 // connection's writer receives from the same channel, so a writer that outlives its
 // connection would take messages meant for a newer one.
-func handlePendingMessages(c *WebsocketConn, hubname string, done <-chan struct{}) {
+func handlePendingMessages(ctx context.Context, c *websocket.Conn, hubname string, done <-chan struct{}) {
 	channel, err := getHubForServer(hubname)
 	if err != nil {
 		log.Printf("Unable to get server's channels: %s", err.Error())
@@ -39,7 +41,7 @@ func handlePendingMessages(c *WebsocketConn, hubname string, done <-chan struct{
 		case <-done:
 			return
 		case m := <-channel.sent:
-			if err := c.writeText([]byte(m)); err != nil {
+			if err := c.Write(ctx, websocket.MessageText, []byte(m)); err != nil {
 				log.Printf("error writing message to websocket: %s", err.Error())
 				return
 			}

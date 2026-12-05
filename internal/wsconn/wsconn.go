@@ -10,11 +10,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 
 	"github.com/slack-go/slack/internal/errorsx"
 )
@@ -22,21 +21,34 @@ import (
 // HandshakeTimeout bounds the opening handshake with the default client.
 const HandshakeTimeout = 45 * time.Second
 
+// defaultClient dials through the proxy from the environment and gives up on the
+// handshake after HandshakeTimeout; the library applies a client's Timeout to the
+// handshake only. It has its own Transport, so changes a program makes to
+// http.DefaultTransport don't apply. A failed handshake can leave a connection in
+// the idle pool, so idle connections expire.
+var defaultClient = &http.Client{
+	Transport: &http.Transport{
+		Proxy:           http.ProxyFromEnvironment,
+		IdleConnTimeout: 90 * time.Second,
+	},
+	Timeout: HandshakeTimeout,
+}
+
 // Options configure [Dial].
 type Options struct {
-	// HTTPClient supplies the proxy, dialing, TLS, cookie, and timeout settings for
-	// the opening handshake. Its Transport must be an *http.Transport. Its Timeout
-	// bounds only the handshake; zero means no timeout, as for http.Client. Nil uses
+	// HTTPClient performs the opening handshake. Its Timeout bounds only the
+	// handshake; zero means no timeout, as for http.Client. Nil uses a client with
 	// the proxy from the environment and HandshakeTimeout.
 	HTTPClient *http.Client
-	// Header is sent with the opening handshake.
+	// Header is sent with the opening handshake. A Host header sets the
+	// request's Host.
 	Header http.Header
 	// ReadLimit is the maximum size of an incoming message in bytes. A
 	// non-positive limit disables it.
 	ReadLimit int64
-	// WriteBufferSize is the size of the write buffer. A message larger than the
-	// buffer is sent as several frames. Zero uses the library's default.
-	WriteBufferSize int
+	// OnPing, if set, is called with the payload of each ping the peer sends,
+	// before the pong is written. It runs on the reading goroutine.
+	OnPing func(payload []byte)
 }
 
 // CloseError is a close frame from the peer.
@@ -58,26 +70,17 @@ func (e *CloseError) Error() string {
 const ErrMessageTooBig = errorsx.String("websocket: message exceeds the read limit")
 
 // Err replaces the WebSocket library's errors: a close frame becomes a *CloseError
-// and an oversized message ErrMessageTooBig. A connection that ends without a
-// close frame matches io.EOF. Other errors, such as I/O and context errors, are
-// returned unchanged.
+// and an oversized message ErrMessageTooBig. Other errors, such as I/O and context
+// errors, are returned unchanged.
 func Err(err error) error {
 	if err == nil {
 		return nil
 	}
-	if closeErr, ok := errors.AsType[*websocket.CloseError](err); ok {
-		// The library reports a connection that ended without a close frame as
-		// status 1006, which is never sent on the wire.
-		if closeErr.Code == websocket.CloseAbnormalClosure {
-			return fmt.Errorf("websocket: connection closed without a close frame: %w", io.EOF)
-		}
-		return &CloseError{Code: closeErr.Code, Reason: closeErr.Text}
+	if closeErr, ok := errors.AsType[websocket.CloseError](err); ok {
+		return &CloseError{Code: int(closeErr.Code), Reason: closeErr.Reason}
 	}
-	switch {
-	case errors.Is(err, websocket.ErrReadLimit):
+	if errors.Is(err, websocket.ErrMessageTooBig) {
 		return ErrMessageTooBig
-	case errors.Is(err, websocket.ErrCloseSent):
-		return fmt.Errorf("websocket: %w", net.ErrClosed)
 	}
 	return err
 }
@@ -85,12 +88,24 @@ func Err(err error) error {
 // Dial opens a WebSocket connection to url. A handshake that the server answers
 // with a status other than 101 fails with an error that names the status.
 func Dial(ctx context.Context, url string, opts Options) (*websocket.Conn, *http.Response, error) {
-	dialer, err := newDialer(opts.HTTPClient)
-	if err != nil {
-		return nil, nil, err
+	client := opts.HTTPClient
+	if client == nil {
+		client = defaultClient
 	}
-	dialer.WriteBufferSize = opts.WriteBufferSize
-	conn, resp, err := dialer.DialContext(ctx, url, opts.Header)
+	dialOptions := &websocket.DialOptions{HTTPClient: client, HTTPHeader: opts.Header}
+	// net/http ignores a Host header; the request's Host field sets it.
+	if host := opts.Header.Get("Host"); host != "" {
+		dialOptions.Host = host
+		dialOptions.HTTPHeader = opts.Header.Clone()
+		dialOptions.HTTPHeader.Del("Host")
+	}
+	if onPing := opts.OnPing; onPing != nil {
+		dialOptions.OnPingReceived = func(_ context.Context, payload []byte) bool {
+			onPing(payload)
+			return true
+		}
+	}
+	conn, resp, err := websocket.Dial(ctx, url, dialOptions)
 	if err != nil {
 		if resp != nil && resp.StatusCode != http.StatusSwitchingProtocols {
 			return nil, resp, fmt.Errorf("websocket: handshake failed with status %s", resp.Status)
@@ -101,35 +116,9 @@ func Dial(ctx context.Context, url string, opts Options) (*websocket.Conn, *http
 	return conn, resp, nil
 }
 
-// newDialer returns a dialer with client's settings. A nil Transport is
-// http.DefaultTransport, as it is for the client itself.
-func newDialer(client *http.Client) (*websocket.Dialer, error) {
-	if client == nil {
-		return &websocket.Dialer{
-			Proxy:            http.ProxyFromEnvironment,
-			HandshakeTimeout: HandshakeTimeout,
-		}, nil
-	}
-	// As for http.Client, a Timeout of zero or less means no timeout.
-	dialer := &websocket.Dialer{Jar: client.Jar, HandshakeTimeout: max(client.Timeout, 0)}
-	roundTripper := client.Transport
-	if roundTripper == nil {
-		roundTripper = http.DefaultTransport
-	}
-	transport, ok := roundTripper.(*http.Transport)
-	if !ok {
-		return nil, fmt.Errorf("websocket: dial client Transport is %T, want *http.Transport", roundTripper)
-	}
-	dialer.Proxy = transport.Proxy
-	dialer.NetDialContext = transport.DialContext
-	dialer.NetDialTLSContext = transport.DialTLSContext
-	dialer.TLSClientConfig = transport.TLSClientConfig
-	return dialer, nil
-}
-
 func readLimit(limit int64) int64 {
 	if limit <= 0 {
-		return 0
+		return -1
 	}
 	return limit
 }
@@ -147,4 +136,13 @@ func DecodeJSON(message []byte, v any) error {
 		return io.ErrUnexpectedEOF
 	}
 	return err
+}
+
+// WriteJSON writes v as a single text frame.
+func WriteJSON(ctx context.Context, conn *websocket.Conn, v any) error {
+	message, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return Err(conn.Write(ctx, websocket.MessageText, message))
 }

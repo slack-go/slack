@@ -2,14 +2,12 @@ package wsconn
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
 	"reflect"
@@ -18,88 +16,37 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/slack-go/slack/internal/wstest"
 )
 
-func samePointer(t *testing.T, want, got any) {
-	t.Helper()
-	assert.Equal(t, reflect.ValueOf(want).Pointer(), reflect.ValueOf(got).Pointer())
+func TestDefaultClient(t *testing.T) {
+	assert.Equal(t, HandshakeTimeout, defaultClient.Timeout)
+	transport, ok := defaultClient.Transport.(*http.Transport)
+	require.True(t, ok)
+	assert.NotSame(t, http.DefaultTransport, transport)
+	require.NotNil(t, transport.Proxy)
+	assert.Equal(t,
+		reflect.ValueOf(http.ProxyFromEnvironment).Pointer(),
+		reflect.ValueOf(transport.Proxy).Pointer())
 }
-
-func TestDefaultDialer(t *testing.T) {
-	dialer, err := newDialer(nil)
-	require.NoError(t, err)
-	require.NotNil(t, dialer.Proxy)
-	samePointer(t, http.ProxyFromEnvironment, dialer.Proxy)
-	assert.Equal(t, HandshakeTimeout, dialer.HandshakeTimeout)
-}
-
-func TestDialerFromHTTPClient(t *testing.T) {
-	proxy := func(*http.Request) (*url.URL, error) { return nil, nil }
-	dial := func(context.Context, string, string) (net.Conn, error) { return nil, nil }
-	dialTLS := func(context.Context, string, string) (net.Conn, error) { return nil, nil }
-	tlsConfig := &tls.Config{ServerName: "slack.test"}
-	jar, err := cookiejar.New(nil)
-	require.NoError(t, err)
-
-	dialer, err := newDialer(&http.Client{
-		Transport: &http.Transport{
-			Proxy:           proxy,
-			DialContext:     dial,
-			DialTLSContext:  dialTLS,
-			TLSClientConfig: tlsConfig,
-		},
-		Jar:     jar,
-		Timeout: 2 * time.Second,
-	})
-	require.NoError(t, err)
-	samePointer(t, proxy, dialer.Proxy)
-	samePointer(t, dial, dialer.NetDialContext)
-	samePointer(t, dialTLS, dialer.NetDialTLSContext)
-	assert.Same(t, tlsConfig, dialer.TLSClientConfig)
-	assert.Same(t, jar, dialer.Jar)
-	assert.Equal(t, 2*time.Second, dialer.HandshakeTimeout)
-}
-
-func TestDialerFromClientWithoutTransport(t *testing.T) {
-	// A nil Transport is http.DefaultTransport, which uses the environment's proxy.
-	// As for http.Client, no Timeout means no handshake timeout.
-	dialer, err := newDialer(&http.Client{})
-	require.NoError(t, err)
-	samePointer(t, http.DefaultTransport.(*http.Transport).Proxy, dialer.Proxy)
-	assert.Zero(t, dialer.HandshakeTimeout)
-}
-
-type roundTripperFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
-
-func TestDialRejectsOtherTransports(t *testing.T) {
-	_, _, err := Dial(t.Context(), "ws://slack.test/ws", Options{HTTPClient: &http.Client{
-		Transport: roundTripperFunc(func(*http.Request) (*http.Response, error) { return nil, errors.New("unused") }),
-	}})
-	require.ErrorContains(t, err, "want *http.Transport")
-}
-
-var upgrader = websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 
 func TestDialThroughProxy(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, err := upgrader.Upgrade(w, r, nil)
+		conn, err := websocket.Accept(w, r, nil)
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		defer conn.Close()
-		typ, message, err := conn.ReadMessage()
+		defer func() { _ = conn.CloseNow() }()
+		typ, message, err := conn.Read(r.Context())
 		if err != nil {
 			return
 		}
-		_ = conn.WriteMessage(typ, message)
+		_ = conn.Write(r.Context(), typ, message)
 	}))
 	t.Cleanup(server.Close)
 
@@ -138,11 +85,11 @@ func TestDialThroughProxy(t *testing.T) {
 		HTTPClient: &http.Client{Transport: transport},
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = conn.Close() })
+	t.Cleanup(func() { _ = conn.CloseNow() })
 
 	assert.Equal(t, strings.TrimPrefix(server.URL, "https://"), <-tunnels)
-	require.NoError(t, conn.WriteJSON(map[string]string{"type": "hello"}))
-	_, message, err := conn.ReadMessage()
+	require.NoError(t, WriteJSON(ctx, conn, map[string]string{"type": "hello"}))
+	_, message, err := conn.Read(ctx)
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"type":"hello"}`, string(message))
 }
@@ -162,7 +109,7 @@ func hangingClient(timeout time.Duration) *http.Client {
 	}}
 }
 
-// TestDialHandshakeTimeout covers custom clients. TestDefaultDialer covers the
+// TestDialHandshakeTimeout covers custom clients. TestDefaultClient covers the
 // default's HandshakeTimeout.
 func TestDialHandshakeTimeout(t *testing.T) {
 	const contextTimeout = 10 * time.Minute
@@ -185,120 +132,9 @@ func TestDialHandshakeTimeout(t *testing.T) {
 				_, _, err := Dial(ctx, "ws://slack.test/ws", Options{
 					HTTPClient: hangingClient(tt.clientTimeout),
 				})
-				require.Error(t, err)
+				require.ErrorIs(t, err, context.DeadlineExceeded)
 				assert.Equal(t, tt.want, time.Since(start))
 			})
-		})
-	}
-}
-
-func TestErr(t *testing.T) {
-	for _, tt := range []struct {
-		name string
-		err  error
-		want error
-	}{
-		{name: "nil"},
-		{
-			name: "close frame",
-			err:  &websocket.CloseError{Code: websocket.CloseGoingAway, Text: "bye"},
-			want: &CloseError{Code: 1001, Reason: "bye"},
-		},
-		{
-			name: "dropped connection",
-			err:  &websocket.CloseError{Code: websocket.CloseAbnormalClosure, Text: io.ErrUnexpectedEOF.Error()},
-			want: fmt.Errorf("websocket: connection closed without a close frame: %w", io.EOF),
-		},
-		{name: "message too big", err: websocket.ErrReadLimit, want: ErrMessageTooBig},
-		{name: "close sent", err: websocket.ErrCloseSent, want: fmt.Errorf("websocket: %w", net.ErrClosed)},
-		{name: "I/O error", err: io.ErrUnexpectedEOF, want: io.ErrUnexpectedEOF},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			got := Err(tt.err)
-			assert.Equal(t, tt.want, got)
-			wstest.RequireNoLibraryError(t, got)
-		})
-	}
-}
-
-func TestCloseErrorText(t *testing.T) {
-	assert.Equal(t, "websocket: closed with status 1001: bye", (&CloseError{Code: 1001, Reason: "bye"}).Error())
-	assert.Equal(t, "websocket: closed with status 1000", (&CloseError{Code: 1000}).Error())
-}
-
-func TestDialHandshakeFailure(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, "nope", http.StatusForbidden)
-	}))
-	t.Cleanup(server.Close)
-
-	conn, resp, err := Dial(t.Context(), "ws"+strings.TrimPrefix(server.URL, "http"), Options{})
-	require.Nil(t, conn)
-	require.EqualError(t, err, "websocket: handshake failed with status 403 Forbidden")
-	require.NotNil(t, resp)
-	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
-	wstest.RequireNoLibraryError(t, err)
-}
-
-func TestReadErrorsHideLibrary(t *testing.T) {
-	for _, tt := range []struct {
-		name  string
-		serve func(conn *websocket.Conn)
-		check func(t *testing.T, err error)
-	}{
-		{
-			name: "close frame",
-			serve: func(conn *websocket.Conn) {
-				_ = conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseGoingAway, "bye"))
-			},
-			check: func(t *testing.T, err error) {
-				t.Helper()
-				closeErr, ok := errors.AsType[*CloseError](err)
-				require.True(t, ok, "got %v", err)
-				assert.Equal(t, &CloseError{Code: 1001, Reason: "bye"}, closeErr)
-			},
-		},
-		{
-			name: "message too big",
-			serve: func(conn *websocket.Conn) {
-				_ = conn.WriteMessage(websocket.TextMessage, []byte(`{"type":"hello"}`))
-			},
-			check: func(t *testing.T, err error) {
-				t.Helper()
-				require.ErrorIs(t, err, ErrMessageTooBig)
-			},
-		},
-		{
-			name:  "dropped connection",
-			serve: func(*websocket.Conn) {},
-			check: func(t *testing.T, err error) {
-				t.Helper()
-				require.ErrorIs(t, err, io.EOF)
-			},
-		},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				conn, err := upgrader.Upgrade(w, r, nil)
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				defer conn.Close()
-				tt.serve(conn)
-			}))
-			t.Cleanup(server.Close)
-
-			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-			defer cancel()
-			conn, _, err := Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), Options{ReadLimit: 8})
-			require.NoError(t, err)
-			t.Cleanup(func() { _ = conn.Close() })
-			require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
-			_, _, err = conn.ReadMessage()
-			err = Err(err)
-			tt.check(t, err)
-			wstest.RequireNoLibraryError(t, err)
 		})
 	}
 }
@@ -333,8 +169,120 @@ func TestDecodeJSON(t *testing.T) {
 	assert.True(t, ok, "malformed JSON must return a *json.SyntaxError")
 }
 
+func TestErr(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		err  error
+		want error
+	}{
+		{name: "nil"},
+		{
+			name: "close frame",
+			err:  fmt.Errorf("failed to get reader: %w", websocket.CloseError{Code: websocket.StatusGoingAway, Reason: "bye"}),
+			want: &CloseError{Code: 1001, Reason: "bye"},
+		},
+		{
+			name: "message too big",
+			err:  fmt.Errorf("read limited at 11 bytes: %w", websocket.ErrMessageTooBig),
+			want: ErrMessageTooBig,
+		},
+		{
+			name: "dropped connection",
+			err:  fmt.Errorf("failed to read frame header: %w", io.EOF),
+			want: fmt.Errorf("failed to read frame header: %w", io.EOF),
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := Err(tt.err)
+			assert.Equal(t, tt.want, got)
+			wstest.RequireNoLibraryError(t, got)
+		})
+	}
+}
+
+func TestCloseErrorText(t *testing.T) {
+	assert.Equal(t, "websocket: closed with status 1001: bye", (&CloseError{Code: 1001, Reason: "bye"}).Error())
+	assert.Equal(t, "websocket: closed with status 1000", (&CloseError{Code: 1000}).Error())
+}
+
+func TestDialHandshakeFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "nope", http.StatusForbidden)
+	}))
+	t.Cleanup(server.Close)
+
+	conn, resp, err := Dial(t.Context(), "ws"+strings.TrimPrefix(server.URL, "http"), Options{})
+	require.Nil(t, conn)
+	require.EqualError(t, err, "websocket: handshake failed with status 403 Forbidden")
+	require.NotNil(t, resp)
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode)
+	wstest.RequireNoLibraryError(t, err)
+}
+
+func TestReadErrorsHideLibrary(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		serve func(ctx context.Context, conn *websocket.Conn)
+		check func(t *testing.T, err error)
+	}{
+		{
+			name: "close frame",
+			serve: func(_ context.Context, conn *websocket.Conn) {
+				_ = conn.Close(websocket.StatusGoingAway, "bye")
+			},
+			check: func(t *testing.T, err error) {
+				t.Helper()
+				closeErr, ok := errors.AsType[*CloseError](err)
+				require.True(t, ok, "got %v", err)
+				assert.Equal(t, &CloseError{Code: 1001, Reason: "bye"}, closeErr)
+			},
+		},
+		{
+			name: "message too big",
+			serve: func(ctx context.Context, conn *websocket.Conn) {
+				_ = conn.Write(ctx, websocket.MessageText, []byte(`{"type":"hello"}`))
+			},
+			check: func(t *testing.T, err error) {
+				t.Helper()
+				require.ErrorIs(t, err, ErrMessageTooBig)
+			},
+		},
+		{
+			name:  "dropped connection",
+			serve: func(context.Context, *websocket.Conn) {},
+			check: func(t *testing.T, err error) {
+				t.Helper()
+				require.ErrorIs(t, err, io.EOF)
+			},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				conn, err := websocket.Accept(w, r, nil)
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				defer func() { _ = conn.CloseNow() }()
+				tt.serve(r.Context(), conn)
+			}))
+			t.Cleanup(server.Close)
+
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			conn, _, err := Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), Options{ReadLimit: 8})
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = conn.CloseNow() })
+			_, _, err = conn.Read(ctx)
+			err = Err(err)
+			tt.check(t, err)
+			wstest.RequireNoLibraryError(t, err)
+		})
+	}
+}
+
 func TestReadLimit(t *testing.T) {
-	assert.Equal(t, int64(0), readLimit(0))
-	assert.Equal(t, int64(0), readLimit(-5))
+	assert.Equal(t, int64(-1), readLimit(0))
+	assert.Equal(t, int64(-1), readLimit(-5))
 	assert.Equal(t, int64(128), readLimit(128))
 }

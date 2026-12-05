@@ -164,14 +164,20 @@ func TestRTMDeadConnection(t *testing.T) {
 
 	timeout := time.NewTimer(5 * time.Second)
 	defer timeout.Stop()
+	stopping := false
 	nextLifecycleEvent := func() any {
 		t.Helper()
 		for {
 			select {
 			case event := <-rtm.IncomingEvents:
-				switch event.Data.(type) {
+				switch ev := event.Data.(type) {
 				case *slack.ConnectedEvent, *slack.DisconnectedEvent:
 					return event.Data
+				case *slack.IncomingEventError:
+					// Disconnect closes the connection under the reader, which reports it.
+					if !stopping {
+						t.Errorf("a dropped connection is not an incoming error: %v", ev.ErrorObj)
+					}
 				}
 			case <-timeout.C:
 				t.Fatal("timed out waiting for an RTM connection event")
@@ -187,6 +193,7 @@ func TestRTMDeadConnection(t *testing.T) {
 	require.IsType(t, &slack.ConnectedEvent{}, replacement)
 	require.Equal(t, 1, replacement.(*slack.ConnectedEvent).ConnectionCount)
 
+	stopping = true
 	stop()
 	stopped := nextLifecycleEvent()
 	require.IsType(t, &slack.DisconnectedEvent{}, stopped)

@@ -5,11 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/require"
 
 	"github.com/slack-go/slack/internal/wstest"
@@ -17,6 +18,7 @@ import (
 
 func TestRTMReadLimit(t *testing.T) {
 	const limit = 128
+	const unlimited = 64 << 10
 	for _, tt := range []struct {
 		name       string
 		options    []RTMOption
@@ -24,9 +26,10 @@ func TestRTMReadLimit(t *testing.T) {
 		fragmented bool
 		wantLimit  bool
 	}{
-		{name: "unlimited by default", size: 2 * limit},
-		{name: "zero disables limit", options: []RTMOption{RTMOptionReadLimit(0)}, size: 2 * limit},
-		{name: "negative disables limit", options: []RTMOption{RTMOptionReadLimit(-1)}, size: 2 * limit},
+		// Larger than the WebSocket library's own 32 KiB default.
+		{name: "unlimited by default", size: unlimited},
+		{name: "zero disables limit", options: []RTMOption{RTMOptionReadLimit(0)}, size: unlimited},
+		{name: "negative disables limit", options: []RTMOption{RTMOptionReadLimit(-1)}, size: unlimited},
 		{name: "below limit", options: []RTMOption{RTMOptionReadLimit(limit)}, size: limit - 1},
 		{name: "at limit", options: []RTMOption{RTMOptionReadLimit(limit)}, size: limit},
 		{name: "over limit", options: []RTMOption{RTMOptionReadLimit(limit)}, size: limit + 1, wantLimit: true},
@@ -36,30 +39,19 @@ func TestRTMReadLimit(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			const prefix = `{"type":"hello","padding":"`
 			message := prefix + strings.Repeat("x", tt.size-len(prefix)-2) + `"}`
-			upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
-			if tt.fragmented {
-				upgrader.WriteBufferSize = 64
-			}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/rtm.connect" {
 					w.Header().Set("Content-Type", "application/json")
 					json.NewEncoder(w).Encode(map[string]any{"ok": true, "url": "ws://" + r.Host + "/ws"})
 					return
 				}
-				conn, err := upgrader.Upgrade(w, r, nil)
+				conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 				if err != nil {
 					t.Error(err)
 					return
 				}
-				defer conn.Close()
-				// NextWriter uses the small write buffer to split the fragmented case.
-				writer, err := conn.NextWriter(websocket.TextMessage)
-				if err != nil {
-					t.Error(err)
-					return
-				}
-				_, _ = writer.Write([]byte(message))
-				_ = writer.Close()
+				defer func() { _ = conn.CloseNow() }()
+				writeTestMessage(t, r.Context(), conn, message, tt.fragmented)
 			}))
 			defer server.Close()
 
@@ -68,10 +60,11 @@ func TestRTMReadLimit(t *testing.T) {
 			for range 2 { // The same options must apply to replacement connections.
 				_, conn, err := rtm.startRTMAndDial(false)
 				require.NoError(t, err)
-				require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				events := make(chan json.RawMessage, 1)
-				err = rtm.receiveIncomingEvent(context.Background(), conn, events)
-				conn.Close()
+				err = rtm.receiveIncomingEvent(ctx, conn, events)
+				cancel()
+				_ = conn.CloseNow()
 				if tt.wantLimit {
 					require.ErrorIs(t, err, ErrWebSocketMessageTooBig)
 					wstest.RequireNoLibraryError(t, err)
@@ -83,5 +76,31 @@ func TestRTMReadLimit(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// writeTestMessage writes message as one frame, or in 64-byte fragments.
+func writeTestMessage(t *testing.T, ctx context.Context, conn *websocket.Conn, message string, fragmented bool) {
+	t.Helper()
+	if !fragmented {
+		if err := conn.Write(ctx, websocket.MessageText, []byte(message)); err != nil {
+			t.Error(err)
+		}
+		return
+	}
+	// Each Write on the writer sends one frame.
+	writer, err := conn.Writer(ctx, websocket.MessageText)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	for chunk := range slices.Chunk([]byte(message), 64) {
+		if _, err := writer.Write(chunk); err != nil {
+			t.Error(err)
+			return
+		}
+	}
+	if err := writer.Close(); err != nil {
+		t.Error(err)
 	}
 }

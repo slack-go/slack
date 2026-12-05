@@ -89,12 +89,11 @@ func RTMOptionUseStart(b bool) RTMOption {
 }
 
 // RTMOptionDialHTTPClient sets the HTTP client that opens the RTM WebSocket
-// connection, on the first connect and every reconnect. The handshake uses the
-// Proxy, DialContext, DialTLSContext, and TLSClientConfig of its Transport, which
-// must be an [*http.Transport], and the client's Jar. The client's Timeout bounds
-// only the opening handshake. As for [http.Client], a zero Timeout means no
-// timeout, so a handshake that never completes stops the RTM client from
-// reconnecting.
+// connection, on the first connect and every reconnect. Configure proxies, TLS, and
+// custom dialing on its Transport, which must return a writable response body for
+// the protocol switch, as [http.Transport] does. The client's Timeout bounds only the
+// opening handshake. As for [http.Client], a zero Timeout means no timeout, so a
+// handshake that never completes stops the RTM client from reconnecting.
 //
 // The default client uses the proxy from the environment, as
 // [http.ProxyFromEnvironment] describes, and gives up on the handshake after 45

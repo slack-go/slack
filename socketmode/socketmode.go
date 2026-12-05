@@ -55,20 +55,9 @@ const (
 	// verified using both this library and Slack's official Node SDK
 	// (@slack/socket-mode).
 	//
-	// Note: gorilla/websocket's WriteJSON adds a trailing newline (via
-	// json.Encoder.Encode), so the on-wire size is json.Marshal(response) + 1. The
-	// pre-flight check in SendCtx uses >= maxResponseSize on the json.Marshal output,
-	// which is equivalent to > maxResponseSize on the wire minus the newline —
-	// conservative by exactly 1 byte.
+	// Responses go out as the json.Marshal output in a single frame, which SendCtx
+	// checks against this limit.
 	maxResponseSize = 20 * 1024 // 20480 bytes
-
-	// defaultWriteBufferSize is the WebSocket write buffer size used when dialing Slack's
-	// Socket Mode endpoint. gorilla/websocket's default is 4096 bytes; messages exceeding
-	// the buffer are split into WebSocket continuation frames (I think). Slack's server
-	// does not reassemble continuation frames, causing silent message drops (this is my
-	// hypothesis from testing). We set this above Slack's 20KB response limit to ensure
-	// all valid messages are sent as single frames.
-	defaultWriteBufferSize = 32 * 1024
 )
 
 // Open calls the "apps.connections.open" endpoint and returns the provided URL and the
@@ -94,11 +83,11 @@ func (smc *Client) OpenContext(ctx context.Context) (info *slack.SocketModeConne
 type Option func(client *Client)
 
 // OptionDialHTTPClient sets the HTTP client that opens the Socket Mode WebSocket
-// connection, on the first connect and every reconnect. The handshake uses the
-// Proxy, DialContext, DialTLSContext, and TLSClientConfig of its Transport, which
-// must be an [*http.Transport], and the client's Jar. The client's Timeout bounds
-// only the opening handshake. As for [http.Client], a zero Timeout means no
-// timeout: the handshake runs until the context given to RunContext is done.
+// connection, on the first connect and every reconnect. Configure proxies, TLS, and
+// custom dialing on its Transport, which must return a writable response body for
+// the protocol switch, as [http.Transport] does. The client's Timeout bounds only the
+// opening handshake. As for [http.Client], a zero Timeout means no timeout: the
+// handshake runs until the context given to RunContext is done.
 //
 // The default client uses the proxy from the environment, as
 // [http.ProxyFromEnvironment] describes, and gives up on the handshake after 45

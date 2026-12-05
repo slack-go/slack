@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/require"
 )
 
@@ -56,7 +56,6 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path == "/rtm.connect" {
 					w.Header().Set("Content-Type", "application/json")
@@ -73,12 +72,12 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 				if tt.wantHost != "" && r.Host != tt.wantHost {
 					t.Errorf("Host = %q, want %q", r.Host, tt.wantHost)
 				}
-				conn, err := upgrader.Upgrade(w, r, nil)
+				conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 				if err != nil {
 					t.Error(err)
 					return
 				}
-				_ = conn.Close()
+				_ = conn.CloseNow()
 			}))
 			t.Cleanup(server.Close)
 			dialClient := &http.Client{Transport: &http.Transport{Proxy: func(r *http.Request) (*url.URL, error) {
@@ -107,7 +106,7 @@ func TestRTMOptionDialHeaders(t *testing.T) {
 			for range 2 {
 				_, conn, err := rtm.startRTMAndDial(false)
 				require.NoError(t, err)
-				_ = conn.Close()
+				_ = conn.CloseNow()
 			}
 		})
 	}

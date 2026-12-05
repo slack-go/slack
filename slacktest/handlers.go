@@ -9,10 +9,9 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"sync"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 
 	"github.com/slack-go/slack"
 	"github.com/slack-go/slack/internal/wsconn"
@@ -349,14 +348,15 @@ func rtmStartHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
 	Websocket(func(c *WebsocketConn) {
-		serverAddr := r.Context().Value(ServerBotHubNameContextKey).(string)
+		serverAddr := ctx.Value(ServerBotHubNameContextKey).(string)
 		done := make(chan struct{})
 		writerDone := make(chan struct{})
-		go func() {
+		go func(ctx context.Context) {
 			defer close(writerDone)
-			handlePendingMessages(c, serverAddr, done)
-		}()
+			handlePendingMessages(ctx, c.conn, serverAddr, done)
+		}(ctx)
 		// Stop the writer before returning so a reconnecting client gets the next
 		// message. Closing c unblocks a write in progress.
 		defer func() {
@@ -371,7 +371,7 @@ func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
 				mtype string
 			)
 
-			if mtype, m, err = RTMRespEventType(c); err != nil {
+			if mtype, m, err = rtmRespEventType(ctx, c); err != nil {
 				if errors.Is(err, ErrWebsocketClosed) {
 					return
 				}
@@ -382,7 +382,7 @@ func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
 
 			switch mtype {
 			case "ping":
-				if err = RTMRespPong(c, m); err != nil {
+				if err = rtmRespPong(ctx, c, m); err != nil {
 					log.Println("ping error:", err)
 				}
 			default:
@@ -396,8 +396,7 @@ func (sts *Server) wsHandler(w http.ResponseWriter, r *http.Request) {
 // accepted. Its methods may be called concurrently, except that only one
 // goroutine may call ReadJSON at a time.
 type WebsocketConn struct {
-	conn    *websocket.Conn
-	writeMu sync.Mutex
+	conn *websocket.Conn
 }
 
 // ReadJSON reads the next message and decodes its first JSON value into v. It
@@ -407,7 +406,11 @@ type WebsocketConn struct {
 // [ErrWebsocketClosed], and a close frame from the client also matches
 // [slack.WebSocketCloseError].
 func (c *WebsocketConn) ReadJSON(v any) error {
-	_, message, err := c.conn.ReadMessage()
+	return c.readJSON(context.Background(), v)
+}
+
+func (c *WebsocketConn) readJSON(ctx context.Context, v any) error {
+	_, message, err := c.conn.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrWebsocketClosed, wsconn.Err(err))
 	}
@@ -416,22 +419,16 @@ func (c *WebsocketConn) ReadJSON(v any) error {
 
 // WriteJSON writes v as a text message.
 func (c *WebsocketConn) WriteJSON(v any) error {
-	message, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	return c.writeText(message)
+	return c.writeJSON(context.Background(), v)
 }
 
-func (c *WebsocketConn) writeText(message []byte) error {
-	c.writeMu.Lock()
-	defer c.writeMu.Unlock()
-	return wsconn.Err(c.conn.WriteMessage(websocket.TextMessage, message))
+func (c *WebsocketConn) writeJSON(ctx context.Context, v any) error {
+	return wsconn.WriteJSON(ctx, c.conn, v)
 }
 
 // Close closes the connection without a close frame, as a dropped connection would.
 func (c *WebsocketConn) Close() error {
-	return wsconn.Err(c.conn.Close())
+	return wsconn.Err(c.conn.CloseNow())
 }
 
 // Websocket returns a handler that accepts a WebSocket connection from any origin
@@ -439,20 +436,13 @@ func (c *WebsocketConn) Close() error {
 // closes when delegate returns.
 func Websocket(delegate func(c *WebsocketConn)) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
-		upgrader := websocket.Upgrader{
-			ReadBufferSize:  1024,
-			WriteBufferSize: 1024,
-			CheckOrigin: func(r *http.Request) bool {
-				return true
-			},
-		}
-		c, err := upgrader.Upgrade(w, r, nil)
+		c, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 		if err != nil {
-			msg := fmt.Sprintf("Unable to upgrade to ws connection: %s", err.Error())
-			log.Print(msg)
-			http.Error(w, msg, http.StatusInternalServerError)
+			// Accept has already written the error response.
+			log.Printf("Unable to upgrade to ws connection: %s", err.Error())
 			return
 		}
+		c.SetReadLimit(-1)
 		conn := &WebsocketConn{conn: c}
 		defer func() { _ = conn.Close() }()
 		delegate(conn)
@@ -466,11 +456,15 @@ func RTMServerSendGoodbye(c *WebsocketConn) error {
 
 // RTMRespEventType retrieve the event type from the next message
 func RTMRespEventType(c *WebsocketConn) (t string, m json.RawMessage, err error) {
+	return rtmRespEventType(context.Background(), c)
+}
+
+func rtmRespEventType(ctx context.Context, c *WebsocketConn) (t string, m json.RawMessage, err error) {
 	var (
 		evt slack.Event
 	)
 
-	if err = c.ReadJSON(&m); err != nil {
+	if err = c.readJSON(ctx, &m); err != nil {
 		return "", m, err
 	}
 
@@ -483,6 +477,10 @@ func RTMRespEventType(c *WebsocketConn) (t string, m json.RawMessage, err error)
 
 // RTMRespPong decode a ping and respond with a pong event.
 func RTMRespPong(c *WebsocketConn, m json.RawMessage) (err error) {
+	return rtmRespPong(context.Background(), c, m)
+}
+
+func rtmRespPong(ctx context.Context, c *WebsocketConn, m json.RawMessage) (err error) {
 	var (
 		ping slack.Ping
 		pong slack.Pong
@@ -497,7 +495,7 @@ func RTMRespPong(c *WebsocketConn, m json.RawMessage) (err error) {
 		ReplyTo: ping.ID,
 	}
 
-	if err = c.WriteJSON(pong); err != nil {
+	if err = c.writeJSON(ctx, pong); err != nil {
 		return err
 	}
 
