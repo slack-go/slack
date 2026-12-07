@@ -198,7 +198,9 @@ func ParseEvent(rawEvent json.RawMessage, opts ...Option) (EventsAPIEvent, error
 	cfg := &Config{}
 	cfg.VerificationToken = e.Token
 	for _, opt := range opts {
-		opt(cfg)
+		if opt != nil {
+			opt(cfg)
+		}
 	}
 
 	if !cfg.TokenVerified {
@@ -304,7 +306,9 @@ func ParseActionEvent(payloadString string, opts ...Option) (MessageAction, erro
 	cfg := &Config{}
 	cfg.VerificationToken = action.Token
 	for _, opt := range opts {
-		opt(cfg)
+		if opt != nil {
+			opt(cfg)
+		}
 	}
 
 	if !cfg.TokenVerified {
