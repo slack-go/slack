@@ -193,6 +193,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `DocumentContent` unset, so `delete` changes are no longer rejected with
   `invalid_arguments`.
 - Follow pagination cursors in `ListEventAuthorizations` and `ListEventAuthorizationsContext`.
+- Ignore nil options instead of panicking in `slackevents.ParseEvent`, `slackevents.ParseActionEvent` and the OAuth token functions.
 - Preserve Slack response metadata in channel API errors, including diagnostic
   messages returned by `conversations.create`.
 - Preserve Slack response metadata in `GetConversationReplies`, `GetConversations`,
