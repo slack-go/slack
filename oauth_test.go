@@ -2,6 +2,7 @@ package slack
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -153,14 +154,15 @@ func TestGetOAuthV2ResponseOmitsEmptySecret(t *testing.T) {
 }
 
 func TestGetOAuthV2ResponseIgnoresNilOption(t *testing.T) {
-	http.HandleFunc("/nilopt/oauth.v2.access", getOAuthV2Response)
-
-	once.Do(startServer)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/oauth.v2.access", getOAuthV2Response)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
 
 	resp, err := GetOAuthV2Response(
-		http.DefaultClient,
+		server.Client(),
 		"client-id", "client-secret", "code", "http://localhost/callback",
-		OAuthOptionAPIURL("http://"+serverAddr+"/nilopt/"),
+		OAuthOptionAPIURL(server.URL+"/"),
 		nil,
 	)
 	require.NoError(t, err)
