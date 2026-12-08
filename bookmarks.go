@@ -20,9 +20,11 @@ type Bookmark struct {
 	LastUpdatedByUserID string `json:"last_updated_by_user_id"`
 	LastUpdatedByTeamID string `json:"last_updated_by_team_id"`
 
-	ShortcutID string `json:"shortcut_id"`
-	EntityID   string `json:"entity_id"`
-	AppID      string `json:"app_id"`
+	// ParentID is the containing folder, or nil for a root bookmark.
+	ParentID   *string `json:"parent_id,omitempty"`
+	ShortcutID string  `json:"shortcut_id"`
+	EntityID   string  `json:"entity_id"`
+	AppID      string  `json:"app_id"`
 }
 
 type AddBookmarkParameters struct {
