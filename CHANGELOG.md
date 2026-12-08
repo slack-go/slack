@@ -26,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `slack.AssistantSearchContextMessageContext.Before` and `.After` now hold
 > `slack.AssistantSearchContextSurroundingMessage`.
 >
+> `slack.FunctionCompleteSuccessRequest.Outputs` is now `map[string]any`. Calls that
+> only use `FunctionCompleteSuccessRequestOptionOutput` still compile.
+>
 > `slackevents.SharedChannelInviteRequestedEvent` drops its flat channel fields and
 > `EventType` for `Type` and `Channel`, and its `Actor` is now a
 > `*slackevents.SlackEventUser`. The `slackevents.Actor` type is removed.
@@ -112,6 +115,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `AssistantSearchContextFile`, for the `reply_count`, `author_email`, and `size` keys of
   `assistant.search.context` results. Slack's reference doesn't document them; they're
   in Slack's Java and Node SDK models.
+- Add `FunctionCompleteSuccessRequestOptionOutputs` to send custom function outputs of
+  any JSON type, such as booleans, numbers, arrays, and objects, through
+  [`functions.completeSuccess`](https://docs.slack.dev/reference/methods/functions.completeSuccess).
+- Add `SlackResponse.ErrorMessages` and `SlackErrorResponse.ErrorMessages` for Slack's
+  top-level `error_messages` details, such as why `functions.completeSuccess` returned
+  `parameter_validation_failed`. The error text is unchanged. Slack's reference doesn't
+  document the key; it comes from a live response.
 
 ### Changed
 
@@ -177,6 +187,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MessageTS` with `TS`; `AuthorName` and `Blocks` are unchanged. `TeamID`, `ChannelID`,
   `ChannelName`, `IsAuthorBot`, `Permalink`, and `ContextMessages` are gone from context
   entries because Slack never sent them there.
+- **Breaking:** `slack.FunctionCompleteSuccessRequest.Outputs` changes from
+  `map[string]string` to `map[string]any`, so `FunctionCompleteSuccess` can send
+  non-string outputs. Code that reads or sets `Outputs` directly, including custom
+  options, no longer compiles; use `map[string]any`, or set outputs with
+  `FunctionCompleteSuccessRequestOptionOutput` or
+  `FunctionCompleteSuccessRequestOptionOutputs`.
+- GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
+  no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
+  arguments go in the query string.
 
 ### Deprecated
 
@@ -193,6 +212,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `EditCanvas` no longer sends an empty `document_content` for changes that leave
   `DocumentContent` unset, so `delete` changes are no longer rejected with
   `invalid_arguments`.
+- Follow pagination cursors in `ListEventAuthorizations` and `ListEventAuthorizationsContext`.
+- Ignore nil options instead of panicking in `slackevents.ParseEvent`, `slackevents.ParseActionEvent` and the OAuth token functions.
 - Preserve Slack response metadata in channel API errors, including diagnostic
   messages returned by `conversations.create`.
 - Preserve Slack response metadata in `GetConversationReplies`, `GetConversations`,
@@ -227,6 +248,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returns a malformed WebSocket URL.
 - Return `missing_argument` from slacktest's `conversations.info` when the channel is missing.
 - Remove a slacktest server's message queues from the global registry when it stops.
+- Send `Content-Type: application/json; charset=utf-8` for JSON Web API requests, so
+  Slack no longer answers them with a `missing_charset` warning.
 
 ## [0.36.0] - 2026-11-14
 

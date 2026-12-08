@@ -108,6 +108,6 @@ func handler(w http.ResponseWriter, r *http.Request) {
 
 	case slack.InteractionTypeDialogSubmission:
 		// Receive a notification of a dialog submission
-		log.Printf("Successfully receive a dialog submission.")
+		log.Printf("Successfully received a dialog submission.")
 	}
 }

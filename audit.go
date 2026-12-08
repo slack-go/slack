@@ -21,7 +21,8 @@ type AuditEntry struct {
 	} `json:"actor"`
 	Entity struct {
 		Type string `json:"type"`
-		// Only one of the below will be completed, based on the value of Type a user, a channel, a file, an app, a workspace, or an enterprise
+		// Only one of the fields below will be completed, based on the value of Type
+		// (a user, a channel, a file, an app, a workspace, or an enterprise).
 		User       AuditUser       `json:"user"`
 		Channel    AuditChannel    `json:"channel"`
 		File       AuditFile       `json:"file"`

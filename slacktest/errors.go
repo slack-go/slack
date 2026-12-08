@@ -5,7 +5,7 @@ import (
 )
 
 const (
-	// ErrEmptyServerToHub is the error when attempting an empty server address to the hub
+	// ErrEmptyServerToHub is the error when attempting to add an empty server address to the hub
 	ErrEmptyServerToHub = errorsx.String("Unable to add an empty server address to hub")
 	// ErrPassedEmptyServerAddr is the error when being passed an empty server address
 	ErrPassedEmptyServerAddr = errorsx.String("Passed an empty server address")

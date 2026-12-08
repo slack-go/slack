@@ -20,14 +20,14 @@ type EventsAPIEvent struct {
 	InnerEvent         EventsAPIInnerEvent
 }
 
-// EventsAPIURLVerificationEvent received when configuring a EventsAPI driven app
+// EventsAPIURLVerificationEvent is received when configuring an EventsAPI-driven app
 type EventsAPIURLVerificationEvent struct {
 	Token     string `json:"token"`
 	Challenge string `json:"challenge"`
 	Type      string `json:"type"`
 }
 
-// ChallengeResponse is a response to a EventsAPIEvent URLVerification challenge
+// ChallengeResponse is a response to an EventsAPIEvent URLVerification challenge
 type ChallengeResponse struct {
 	Challenge string `json:"challenge"`
 }

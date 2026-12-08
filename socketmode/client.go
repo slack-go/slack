@@ -15,7 +15,7 @@ type ConnectedEvent struct {
 }
 
 type DebugInfo struct {
-	// Host is the name of the host name on the Slack end, that can be something like `applink-7fc4fdbb64-4x5xq`
+	// Host is the name of the host name on the Slack end, which can be something like `applink-7fc4fdbb64-4x5xq`
 	Host string `json:"host"`
 
 	// `hello` type only

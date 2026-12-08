@@ -457,6 +457,39 @@ func TestSlackResponseWithErrors(t *testing.T) {
 	}
 }
 
+// Slack puts some error details in a top-level error_messages array. This payload
+// came from a live functions.completeSuccess call.
+func TestSlackErrorResponseErrorMessages(t *testing.T) {
+	const body = `{"ok":false,"error":"parameter_validation_failed","error_messages":["Validation for parameter ` + "`user_ids`" + ` failed: value is not an array"],"warning":"missing_charset","response_metadata":{"warnings":["missing_charset"]}}`
+	for _, tt := range []struct {
+		name string
+		path string
+		call func(*Client) error
+	}{
+		{
+			name: "functions.completeSuccess", path: "/functions.completeSuccess",
+			call: func(api *Client) error { return api.FunctionCompleteSuccess("Fx123") },
+		},
+		{
+			name: "kick response", path: "/conversations.kick",
+			call: func(api *Client) error { return api.KickUserFromConversation("C123ABC456", "U123ABC456") },
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			api := newResponseMetadataTestClient(t, tt.path, body)
+			err := tt.call(api)
+			require.EqualError(t, err, "parameter_validation_failed", "preserve the existing error text")
+			var slackErr SlackErrorResponse
+			require.ErrorAs(t, err, &slackErr)
+			require.Equal(t, []string{"Validation for parameter `user_ids` failed: value is not an array"}, slackErr.ErrorMessages)
+		})
+	}
+
+	encoded, err := json.Marshal(SlackResponse{Ok: true})
+	require.NoError(t, err)
+	require.NotContains(t, string(encoded), "error_messages")
+}
+
 func TestKickUserFromConversationSlackResponseWithErrors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -519,4 +552,18 @@ func TestKickUserFromConversationSlackResponseWithErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Slack answers JSON bodies without a charset with a missing_charset warning.
+func TestPostJSONSendsUTF8Charset(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if got, want := r.Header.Get("Content-Type"), "application/json; charset=utf-8"; got != want {
+			t.Errorf("Content-Type = %q, want %q", got, want)
+		}
+		rw.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(rw, `{"ok":true}`)
+	}))
+	defer server.Close()
+	api := New("testing-token", OptionAPIURL(server.URL+"/"))
+	require.NoError(t, api.FunctionCompleteSuccess("Fx123"))
 }
