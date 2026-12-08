@@ -74,6 +74,9 @@ type Msg struct {
 	Subscribed      bool         `json:"subscribed,omitempty"`
 	UnreadCount     int          `json:"unread_count,omitempty"`
 
+	// AppID identifies the app that posted the message, even when BotProfile is nil.
+	AppID string `json:"app_id,omitempty"`
+
 	// Message Subtypes
 	SubType string `json:"subtype,omitempty"`
 
