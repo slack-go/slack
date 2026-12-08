@@ -152,6 +152,9 @@ type Container struct {
 	ChannelID    string      `json:"channel_id"`
 	IsEphemeral  bool        `json:"is_ephemeral"`
 	IsAppUnfurl  bool        `json:"is_app_unfurl"`
+	// Work Object identity for an entity_comment interaction.
+	ExternalRef WorkObjectExternalRef `json:"external_ref,omitzero"`
+	EntityURL   string                `json:"entity_url,omitempty"`
 }
 
 type Enterprise struct {

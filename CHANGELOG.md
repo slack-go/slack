@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Display [Work Object comments](https://docs.slack.dev/messaging/work-objects-comments/) with
   `EntityCommentsMetadata`, the `entity_comments_requested` event, and `EntityPresentComments`.
+  Read the Work Object identity from comment interactions and confirm posts, edits, and deletions
+  with `EntityAcknowledgeCommentAction`.
 - Block Kit: Add the `condition` block through `ConditionBlock`, which renders the
   first case whose conditions match the viewer's Slack client (`desktop`, `ios` or
   `android`), or its default. Slack doesn't document this block yet; its shape matches

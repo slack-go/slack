@@ -8,6 +8,8 @@ import (
 const (
 	VTModal   ViewType = "modal"
 	VTHomeTab ViewType = "home"
+	// VTEntityComment is the view submitted when a user posts or edits a Work Object comment.
+	VTEntityComment ViewType = "entity_comment"
 )
 
 type ViewType string
@@ -37,6 +39,9 @@ type View struct {
 	ExternalID         string           `json:"external_id"`
 	BotID              string           `json:"bot_id"`
 	AppInstalledTeamID string           `json:"app_installed_team_id"`
+	// Work Object identity for an entity_comment interaction.
+	ExternalRef WorkObjectExternalRef `json:"external_ref,omitzero"`
+	EntityURL   string                `json:"entity_url,omitempty"`
 }
 
 type ViewSubmissionCallbackResponseURL struct {
