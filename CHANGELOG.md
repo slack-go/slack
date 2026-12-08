@@ -221,6 +221,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `User` no longer leaves the first user's fields on the second, `[]` and JSON `null`
   clear them, and a failed decode leaves them unchanged. Decoding no longer writes into
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
+- Preserve the folder ID in `Bookmark.ParentID` for bookmarks returned by add, edit, and list.
 - Accept value forms of supported block elements in `NewAccessory`.
 - Return an error from `UploadToURL` when no upload source is provided.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
