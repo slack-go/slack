@@ -59,6 +59,14 @@ type ConfirmationField struct {
 	DismissText string `json:"dismiss_text,omitempty"` // Optional. Defaults to "Cancel"
 }
 
+// AttachmentMessageBlock is a message referenced by an unfurl attachment.
+type AttachmentMessageBlock struct {
+	Channel   string   `json:"channel,omitempty"`
+	Team      string   `json:"team,omitempty"`
+	Timestamp string   `json:"ts,omitempty"`
+	Message   *Message `json:"message,omitempty"`
+}
+
 // Attachment contains all the information for an attachment
 type Attachment struct {
 	Color     string `json:"color,omitempty"`
@@ -100,7 +108,8 @@ type Attachment struct {
 	Actions    []AttachmentAction `json:"actions,omitempty"`
 	MarkdownIn []string           `json:"mrkdwn_in,omitempty"`
 
-	Blocks Blocks `json:"blocks,omitempty"`
+	Blocks        Blocks                   `json:"blocks,omitempty"`
+	MessageBlocks []AttachmentMessageBlock `json:"message_blocks,omitzero"`
 
 	Footer     string `json:"footer,omitempty"`
 	FooterIcon string `json:"footer_icon,omitempty"`

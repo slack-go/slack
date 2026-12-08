@@ -58,6 +58,7 @@ const (
 
 // Msg contains information about a slack message
 type Msg struct {
+	AgentSession *AgentSessionProperties `json:"agent_session,omitempty"`
 	// Basic Message
 	ClientMsgID     string       `json:"client_msg_id,omitempty"`
 	Type            string       `json:"type,omitempty"`

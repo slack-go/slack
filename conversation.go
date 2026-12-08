@@ -71,13 +71,14 @@ type Purpose struct {
 
 // Properties contains additional fields that appear based on the context of the conversation
 type Properties struct {
-	Canvas              Canvas                  `json:"canvas"`
-	PostingRestrictedTo RestrictedTo            `json:"posting_restricted_to"`
-	Tabs                []Tab                   `json:"tabs"`
-	ThreadsRestrictedTo RestrictedTo            `json:"threads_restricted_to"`
-	RecordChannel       RecordChannel           `json:"record_channel"`
-	AgentSession        *AgentSessionProperties `json:"agent_session,omitempty"`
-	CodeChannel         *AgentCodeChannelInfo   `json:"code_channel,omitempty"`
+	IsChannelSetupEligible *bool                   `json:"is_channel_setup_eligible,omitempty"`
+	Canvas                 Canvas                  `json:"canvas"`
+	PostingRestrictedTo    RestrictedTo            `json:"posting_restricted_to"`
+	Tabs                   []Tab                   `json:"tabs"`
+	ThreadsRestrictedTo    RestrictedTo            `json:"threads_restricted_to"`
+	RecordChannel          RecordChannel           `json:"record_channel"`
+	AgentSession           *AgentSessionProperties `json:"agent_session,omitempty"`
+	CodeChannel            *AgentCodeChannelInfo   `json:"code_channel,omitempty"`
 }
 
 type RestrictedTo struct {
@@ -105,6 +106,8 @@ type Canvas struct {
 }
 
 type RecordChannel struct {
+	NameOverride      *bool  `json:"name_override,omitempty"`
+	NameSync          *bool  `json:"name_sync,omitempty"`
 	RecordID          string `json:"record_id"`
 	RecordType        string `json:"record_type"`
 	RecordLabel       string `json:"record_label"`
