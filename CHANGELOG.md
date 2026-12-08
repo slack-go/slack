@@ -215,6 +215,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `conversations.create`, `conversations.info`, and `conversations.leave`.
 - Deliver warnings and response headers for chat Web API calls, multipart Web API
   uploads, and Audit Logs.
+- Preserve channel setup eligibility, record channel name settings, per-agent statuses,
+  and processing expiry in conversation responses. Unfurled messages in attachment
+  `message_blocks` can also carry an agent session. These fields follow the
+  [Node SDK response types](https://github.com/slackapi/node-slack-sdk/commit/6ee26861227404cecfa26dc7e090bc46ecf2359c).
 - Decode JSON-escaped digits in `JSONTime` string timestamps.
 - Replace custom fields instead of merging them when decoding into a reused
   `UserProfileCustomFields`, `User`, or `UserProfile`. Decoding two users into the same
