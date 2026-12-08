@@ -1311,6 +1311,21 @@ type UserStatusChangedEvent struct {
 	EventTS string `json:"event_ts"`
 }
 
+// EntityCommentsRequestedEvent asks the app for a page of Work Object comments.
+// ThreadRootID identifies the parent when the user opens a reply thread.
+type EntityCommentsRequestedEvent struct {
+	Type         string                      `json:"type"`
+	User         string                      `json:"user"`
+	TriggerID    string                      `json:"trigger_id"`
+	EventTS      string                      `json:"event_ts"`
+	ExternalRef  slack.WorkObjectExternalRef `json:"external_ref"`
+	EntityURL    string                      `json:"entity_url"`
+	Link         EntityDetailsRequestedLink  `json:"link"`
+	Limit        int                         `json:"limit,omitempty"`
+	Cursor       string                      `json:"cursor,omitempty"`
+	ThreadRootID string                      `json:"thread_root_id,omitempty"`
+}
+
 // EntityDetailsRequestedEvent is sent when entity details are requested
 // This event is fired when a user clicks on a Work Object link and Slack requests
 // details about the entity from your app.
@@ -1560,6 +1575,8 @@ const (
 	UserStatusChanged = EventsAPIType("user_status_changed")
 	// WorkflowStepExecute Happens, if a workflow step of your app is invoked
 	WorkflowStepExecute = EventsAPIType("workflow_step_execute")
+	// EntityCommentsRequested is sent when a user requests a page of comments.
+	EntityCommentsRequested = EventsAPIType("entity_comments_requested")
 	// EntityDetailsRequested is sent when entity details are requested
 	EntityDetailsRequested = EventsAPIType("entity_details_requested")
 )
@@ -1660,4 +1677,5 @@ var EventsAPIInnerEventMapping = map[EventsAPIType]any{
 	UserProfileChanged:            UserProfileChangedEvent{},
 	UserStatusChanged:             UserStatusChangedEvent{},
 	EntityDetailsRequested:        EntityDetailsRequestedEvent{},
+	EntityCommentsRequested:       EntityCommentsRequestedEvent{},
 }
