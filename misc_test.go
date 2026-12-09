@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/slack-go/slack/slackutilsx"
@@ -566,4 +567,40 @@ func TestPostJSONSendsUTF8Charset(t *testing.T) {
 	defer server.Close()
 	api := New("testing-token", OptionAPIURL(server.URL+"/"))
 	require.NoError(t, api.FunctionCompleteSuccess("Fx123"))
+}
+
+func TestOptionAuthorizationHeader(t *testing.T) {
+	type seen struct{ header, token, channel string }
+	tests := []struct {
+		name       string
+		opts       []Option
+		wantHeader string
+		wantToken  string
+	}{
+		{"default sends a token form field", nil, "", "xoxb-test"},
+		{"option sends a bearer header", []Option{OptionAuthorizationHeader()}, "Bearer xoxb-test", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := map[string]seen{}
+			server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				got[r.URL.Path] = seen{r.Header.Get("Authorization"), r.PostFormValue("token"), r.PostFormValue("channel")}
+				rw.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(rw, `{"ok":true,"channel":"C1","ts":"1.2"}`)
+			}))
+			defer server.Close()
+
+			api := New("xoxb-test", append(tt.opts, OptionAPIURL(server.URL+"/"))...)
+			_, err := api.AuthTest()
+			require.NoError(t, err)
+			_, _, err = api.PostMessage("C1", MsgOptionText("hi", false))
+			require.NoError(t, err)
+			_, _, err = api.PostMessage("", MsgOptionText("hi", false), MsgOptionResponseURL(server.URL+"/hook", ResponseTypeInChannel))
+			require.NoError(t, err)
+
+			assert.Equal(t, seen{tt.wantHeader, tt.wantToken, ""}, got["/auth.test"])
+			assert.Equal(t, seen{tt.wantHeader, tt.wantToken, "C1"}, got["/chat.postMessage"])
+			assert.Empty(t, got["/hook"].header, "response_url requests never carry the token")
+		})
+	}
 }

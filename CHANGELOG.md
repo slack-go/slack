@@ -43,6 +43,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add `OptionAuthorizationHeader`, which sends the token of form-encoded Web API calls,
+  including `PostMessage` and the other `chat.*` sends, in an `Authorization: Bearer`
+  header instead of a `token` form field. Slack accepts both. The header lets a proxy
+  or credential broker that only rewrites `Authorization` stand between the client and
+  Slack. The default is unchanged.
 - Block Kit: Add the `condition` block through `ConditionBlock`, which renders the
   first case whose conditions match the viewer's Slack client (`desktop`, `ios` or
   `android`), or its default. Slack doesn't document this block yet; its shape matches
