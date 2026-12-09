@@ -502,12 +502,21 @@ func postJSON(ctx context.Context, client httpClient, endpoint, token string, js
 
 // post a url encoded form.
 func postForm(ctx context.Context, client httpClient, endpoint string, values url.Values, intf any, d Debug) (http.Header, error) {
+	return postFormBearer(ctx, client, endpoint, "", values, intf, d)
+}
+
+// postFormBearer posts a url-encoded form. A non-empty token is sent in an
+// Authorization header.
+func postFormBearer(ctx context.Context, client httpClient, endpoint, token string, values url.Values, intf any, d Debug) (http.Header, error) {
 	body := values.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	// allow retry client to re-send the request body on 429/5xx.
 	req.GetBody = func() (io.ReadCloser, error) {
 		return io.NopCloser(strings.NewReader(body)), nil

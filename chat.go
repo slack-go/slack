@@ -293,9 +293,17 @@ func (api *Client) sendResponseFull(ctx context.Context, channelID string, optio
 	if err != nil {
 		return nil, err
 	}
+	var bearer string
+	if api.authHeader && config.mode != chatResponse {
+		bearer = config.values.Get("token")
+		config.values.Del("token")
+	}
 	req, parser, err := config.buildRequest(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+bearer)
 	}
 
 	if api.Debug() {

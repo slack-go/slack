@@ -74,6 +74,7 @@ type Client struct {
 	httpclient         httpClient
 	onWarning          func(path string, request any, w *Warning)
 	onResponseHeaders  func(path string, headers http.Header)
+	authHeader         bool
 }
 
 // Option defines an option for a Client
@@ -137,6 +138,14 @@ func OptionAPIURL(u string) func(*Client) {
 // OptionAuditAPIURL set the url for the Audit Logs API. only useful for testing.
 func OptionAuditAPIURL(u string) func(*Client) {
 	return func(c *Client) { c.auditEndpoint = u }
+}
+
+// OptionAuthorizationHeader sends the token of form-encoded Web API calls in an
+// "Authorization: Bearer" header instead of a "token" form field. Slack accepts
+// both and recommends the header. Use it when a proxy or credential broker
+// between the client and Slack only rewrites the Authorization header.
+func OptionAuthorizationHeader() func(*Client) {
+	return func(c *Client) { c.authHeader = true }
 }
 
 // OptionAppLevelToken sets an app-level token for the client.
@@ -243,7 +252,15 @@ func (api *Client) Debug() bool {
 
 // post to a slack web method.
 func (api *Client) postMethod(ctx context.Context, path string, values url.Values, intf any) error {
-	headers, err := postForm(ctx, api.httpclient, api.endpoint+path, values, intf, api)
+	var headers http.Header
+	var err error
+	if token := values.Get("token"); api.authHeader && token != "" {
+		form := maps.Clone(values)
+		form.Del("token")
+		headers, err = postFormBearer(ctx, api.httpclient, api.endpoint+path, token, form, intf, api)
+	} else {
+		headers, err = postForm(ctx, api.httpclient, api.endpoint+path, values, intf, api)
+	}
 	api.checkWarnings(intf, path, values)
 	api.fireResponseHeaders(path, headers)
 	return err
