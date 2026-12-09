@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -51,9 +51,10 @@ func TestSocketModeDebugLogsRedactIncomingCredentials(t *testing.T) {
 			var logs bytes.Buffer
 			client := New(slack.New("test-token"), OptionDebug(true), OptionLog(log.New(&logs, "", 0)))
 			conn := dialTestWebSocket(t, sendFrames([]byte(tt.message)))
-			require.NoError(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
 			messages := make(chan json.RawMessage, 1)
-			require.NoError(t, client.receiveMessagesInto(context.Background(), conn, messages))
+			require.NoError(t, client.receiveMessagesInto(ctx, conn, messages))
 			raw := <-messages
 			require.Equal(t, tt.message, string(raw), "redaction must not change the received bytes")
 			messages <- raw
@@ -113,8 +114,7 @@ func TestSocketModeDebugLogsRedactOutgoingCredentials(t *testing.T) {
 	received := make(chan []byte, 1)
 	conn := dialTestWebSocket(t, func(conn *websocket.Conn) {
 		defer cancel()
-		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
-		_, message, err := conn.ReadMessage()
+		_, message, err := conn.Read(ctx)
 		if err != nil {
 			t.Error(err)
 			return
@@ -138,7 +138,6 @@ func TestSocketModeDebugLogsRedactOutgoingCredentials(t *testing.T) {
 func TestSocketModeDebugLogsOmitConnectionTicket(t *testing.T) {
 	var rootLogs, socketLogs bytes.Buffer
 	tickets := make(chan string, 1)
-	upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/apps.connections.open" {
 			w.Header().Set("Content-Type", "application/json")
@@ -147,12 +146,12 @@ func TestSocketModeDebugLogsOmitConnectionTicket(t *testing.T) {
 			})
 			return
 		}
-		conn, err := upgrader.Upgrade(w, r, nil)
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.CloseNow() }()
 		tickets <- r.URL.Query().Get("ticket")
 	}))
 	defer server.Close()
@@ -163,7 +162,7 @@ func TestSocketModeDebugLogsOmitConnectionTicket(t *testing.T) {
 	defer cancel()
 	info, conn, err := client.openAndDial(ctx, nil)
 	require.NoError(t, err)
-	defer conn.Close()
+	defer func() { _ = conn.CloseNow() }()
 	assert.Contains(t, info.URL, "ticket=connection-secret")
 	select {
 	case ticket := <-tickets:
