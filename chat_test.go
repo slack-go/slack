@@ -810,6 +810,43 @@ func TestMsgOptionWorkObjectMetadataNilEntities(t *testing.T) {
 	}
 }
 
+func TestMsgOptionWorkObjectEntityIsRefreshable(t *testing.T) {
+	tests := map[string]struct {
+		isRefreshable *bool
+		want          string
+	}{
+		"omitted when nil": {
+			want: `{"entities":[{"url":"https://example.com/task/1","external_ref":{"id":"1"},"entity_type":"slack#/entities/task","entity_payload":{}}]}`,
+		},
+		"explicit false": {
+			isRefreshable: new(false),
+			want:          `{"entities":[{"url":"https://example.com/task/1","external_ref":{"id":"1"},"entity_type":"slack#/entities/task","entity_payload":{},"is_refreshable":false}]}`,
+		},
+		"explicit true": {
+			isRefreshable: new(true),
+			want:          `{"entities":[{"url":"https://example.com/task/1","external_ref":{"id":"1"},"entity_type":"slack#/entities/task","entity_payload":{},"is_refreshable":true}]}`,
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			config := &sendConfig{values: url.Values{}}
+			err := MsgOptionWorkObjectEntity(WorkObjectEntity{
+				URL:           "https://example.com/task/1",
+				ExternalRef:   WorkObjectExternalRef{ID: "1"},
+				EntityType:    EntityTypeTask,
+				EntityPayload: map[string]any{},
+				IsRefreshable: test.isRefreshable,
+			})(config)
+			require.NoError(t, err)
+			require.JSONEq(t, test.want, config.values.Get("metadata"))
+
+			var decoded WorkObjectMetadata
+			require.NoError(t, json.Unmarshal([]byte(config.values.Get("metadata")), &decoded))
+			require.Equal(t, test.isRefreshable, decoded.Entities[0].IsRefreshable)
+		})
+	}
+}
+
 func TestMsgOptionWorkObjectEntity(t *testing.T) {
 	entity := WorkObjectEntity{
 		URL: "https://example.com/incident/789",

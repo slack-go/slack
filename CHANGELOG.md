@@ -43,6 +43,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add `WorkObjectEntity.IsRefreshable` for the `is_refreshable` key on Work Object
+  entities sent through `chat.postMessage` and `chat.unfurl`. Set it to false to hide the
+  refresh button and stop Slack refreshing the entity automatically. It's a `*bool` because
+  Slack refreshes when the key is missing: leave it nil for Slack's default. The
+  [Work Objects implementation guide](https://docs.slack.dev/messaging/work-objects-implementation)
+  documents the key, but the `chat.unfurl` and `chat.postMessage` references don't list it yet.
 - Block Kit: Add the `condition` block through `ConditionBlock`, which renders the
   first case whose conditions match the viewer's Slack client (`desktop`, `ios` or
   `android`), or its default. Slack doesn't document this block yet; its shape matches
