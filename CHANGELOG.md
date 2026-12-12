@@ -230,7 +230,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
 - Preserve the folder ID in `Bookmark.ParentID` for bookmarks returned by add, edit, and list.
 - Accept value forms of supported block elements in `NewAccessory`.
-- Return an error from `UploadToURL` when no upload source is provided.
+- Return an error from `UploadToURL` when no upload source is provided. An early HTTP 200
+  now returns an error if the multipart upload is incomplete, so `UploadFile` skips completion.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.
