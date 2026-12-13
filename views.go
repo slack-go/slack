@@ -200,21 +200,26 @@ func (api *Client) OpenView(triggerID string, view ModalViewRequest) (*ViewRespo
 	return api.OpenViewContext(context.Background(), triggerID, view)
 }
 
-// ValidateUniqueBlockID will verify if each input block has a unique block ID if set
+// ValidateUniqueBlockID reports whether the nonempty IDs of input blocks are unique.
 func ValidateUniqueBlockID(view ModalViewRequest) bool {
-
-	uniqueBlockID := map[string]bool{}
-
+	seen := map[string]bool{}
 	for _, b := range view.Blocks.BlockSet {
-		if inputBlock, ok := b.(*InputBlock); ok {
-			if inputBlock.BlockID == "" {
-				continue
+		var id string
+		switch input := b.(type) {
+		case InputBlock:
+			id = input.BlockID
+		case *InputBlock:
+			if input != nil {
+				id = input.BlockID
 			}
-			if _, ok := uniqueBlockID[inputBlock.BlockID]; ok {
-				return false
-			}
-			uniqueBlockID[inputBlock.BlockID] = true
 		}
+		if id == "" {
+			continue
+		}
+		if seen[id] {
+			return false
+		}
+		seen[id] = true
 	}
 
 	return true
