@@ -220,6 +220,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writer for a closed connection no longer takes messages meant for the new one.
 - Forward HTTP error response headers to `OptionOnResponseHeaders` for Web API
   requests that use the response-header callback.
+- Leave `Warning.Codes` empty when Slack returns warnings only in `response_metadata`.
 - Invoke the configured warning and response-header callbacks for
   `conversations.create`, `conversations.info`, and `conversations.leave`.
 - Deliver warnings and response headers for chat Web API calls, multipart Web API
