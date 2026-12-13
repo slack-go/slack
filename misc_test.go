@@ -505,6 +505,11 @@ func TestKickUserFromConversationSlackResponseWithErrors(t *testing.T) {
 			},
 		},
 		{
+			name:     "ResponseWithWhitespaceInEmptyErrorsObject",
+			input:    "{\"ok\":true,\"errors\":{ \n\t}}",
+			expected: KickUserFromConversationSlackResponse{Ok: true},
+		},
+		{
 			name:  "ResponseWithErrorsArray",
 			input: `{"ok":false,"error":"some_error","errors":[]}`,
 			expected: KickUserFromConversationSlackResponse{
@@ -552,6 +557,11 @@ func TestKickUserFromConversationSlackResponseWithErrors(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestKickResponseRejectsNonemptyErrorsObject(t *testing.T) {
+	var response KickUserFromConversationSlackResponse
+	require.Error(t, json.Unmarshal([]byte(`{"ok":true,"errors":{ "unexpected": true }}`), &response))
 }
 
 // Slack answers JSON bodies without a charset with a missing_charset warning.
