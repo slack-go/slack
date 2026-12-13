@@ -149,10 +149,11 @@ func (sts *Server) postMessageHandler(w http.ResponseWriter, r *http.Request) {
 
 	ts := time.Now().Unix()
 	resp := &struct {
-		Ok      bool   `json:"ok"`
-		Channel string `json:"channel"`
-		Ts      string `json:"ts"`
-		Text    string `json:"text"`
+		Ok      bool            `json:"ok"`
+		Channel string          `json:"channel"`
+		Ts      string          `json:"ts"`
+		Text    string          `json:"text"`
+		Message json.RawMessage `json:"message"`
 	}{
 		Ok:      true,
 		Channel: values.Get("channel"),
@@ -205,6 +206,7 @@ func (sts *Server) postMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go sts.queueForWebsocket(string(jsonMessage), serverAddr)
+	resp.Message = jsonMessage
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
