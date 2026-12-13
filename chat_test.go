@@ -43,7 +43,15 @@ func TestMsgOptionTextReuse(t *testing.T) {
 }
 
 func TestMsgOptionTextConcurrentReuse(t *testing.T) {
-	option := MsgOptionText("A & B < C > D", true)
+	testConcurrentMsgOption(t, MsgOptionText("A & B < C > D", true), "text", "A &amp; B &lt; C &gt; D")
+}
+
+func TestMsgOptionUnfurlByIDConcurrentReuse(t *testing.T) {
+	testConcurrentMsgOption(t, MsgOptionUnfurlByID("uf-123", "composer", nil), "unfurls", "{}")
+}
+
+func testConcurrentMsgOption(t *testing.T, option MsgOption, key, want string) {
+	t.Helper()
 	const workers = 32
 	configs := make([]sendConfig, workers)
 	errors := make([]error, workers)
@@ -61,7 +69,7 @@ func TestMsgOptionTextConcurrentReuse(t *testing.T) {
 
 	for i, config := range configs {
 		require.NoError(t, errors[i], "worker %d", i)
-		require.Equal(t, []string{"A &amp; B &lt; C &gt; D"}, config.values["text"], "worker %d", i)
+		require.Equal(t, []string{want}, config.values[key], "worker %d", i)
 	}
 }
 
