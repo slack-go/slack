@@ -66,6 +66,17 @@ func TestInputBlockUnmarshalJSONWithoutElement(t *testing.T) {
 	}
 }
 
+func TestBlockElementsMarshalJSON(t *testing.T) {
+	const raw = `[{"type":"button","action_id":"save","text":{"type":"plain_text","text":"Save"}}]`
+	var elements BlockElements
+	require.NoError(t, json.Unmarshal([]byte(raw), &elements))
+	for _, input := range []any{elements, &elements} {
+		data, err := json.Marshal(input)
+		require.NoError(t, err)
+		require.JSONEq(t, raw, string(data), "%T", input)
+	}
+}
+
 func TestWorkflowButtonBlockElementUnmarshal(t *testing.T) {
 	workflowButtonJSON := `{
 		"type": "workflow_button",

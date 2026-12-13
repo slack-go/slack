@@ -180,7 +180,7 @@ func (b *InputBlock) UnmarshalJSON(data []byte) error {
 }
 
 // MarshalJSON encodes the underlying block element slice.
-func (b *BlockElements) MarshalJSON() ([]byte, error) {
+func (b BlockElements) MarshalJSON() ([]byte, error) {
 	return json.Marshal(b.ElementSet)
 }
 

@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Breaking changes
 
 > [!WARNING]
+> **Marshaling a `slack.BlockElements` value now produces the same JSON as a pointer.**
+> See Changed below if you rely on the previous object wrapper.
+>
 > **Five response types drop their own response metadata fields and use
 > `SlackResponse.ResponseMetadata`.** `resp.ResponseMetadata.NextCursor` on
 > `slack.AssistantSearchContextResponse` and `resp.ResponseMetaData.NextCursor` on
@@ -127,6 +130,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** `json.Marshal(elements)` now encodes a `slack.BlockElements` value
+  as the array its decoder expects, or `null` for a nil slice. Pointer output is
+  unchanged. To keep the old `{"elements":[...]}` wrapper and omit empty slices,
+  use `type wrapped slack.BlockElements` and `json.Marshal(wrapped(elements))`.
 - **Breaking:** `slack.AssistantSearchContextResponse` drops its own `ResponseMetadata`
   field and uses the one from `SlackResponse`. Errors now keep Slack's diagnostic
   messages, and successful responses keep warnings. Replace
