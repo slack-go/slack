@@ -258,7 +258,7 @@ func (api *Client) GetUserPresence(user string) (*UserPresence, error) {
 }
 
 // GetUserPresenceContext will retrieve the current presence status of the given user with a custom context.
-// Slack API docs: https://api.slack.com/methods/users.getPresence
+// Slack API docs: https://docs.slack.dev/reference/methods/users.getPresence
 func (api *Client) GetUserPresenceContext(ctx context.Context, user string) (*UserPresence, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -322,7 +322,7 @@ func (api *Client) GetUsersInfo(users ...string) (*[]User, error) {
 }
 
 // GetUsersInfoContext will retrieve complete information for multiple users with a custom context.
-// Slack API docs: https://api.slack.com/methods/users.info
+// Slack API docs: https://docs.slack.dev/reference/methods/users.info
 func (api *Client) GetUsersInfoContext(ctx context.Context, users ...string) (*[]User, error) {
 	values := url.Values{
 		"token":          {api.token},
@@ -474,7 +474,7 @@ func (api *Client) GetUserByEmail(email string) (*User, error) {
 }
 
 // GetUserByEmailContext will retrieve the complete user information by email with a custom context.
-// Slack API docs: https://api.slack.com/methods/users.lookupByEmail
+// Slack API docs: https://docs.slack.dev/reference/methods/users.lookupByEmail
 func (api *Client) GetUserByEmailContext(ctx context.Context, email string) (*User, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -494,7 +494,7 @@ func (api *Client) SetUserPresence(presence string) error {
 }
 
 // SetUserPresenceContext changes the currently authenticated user's presence with a custom context.
-// Slack API docs: https://api.slack.com/methods/users.setPresence
+// Slack API docs: https://docs.slack.dev/reference/methods/users.setPresence
 func (api *Client) SetUserPresenceContext(ctx context.Context, presence string) error {
 	values := url.Values{
 		"token":    {api.token},
@@ -512,7 +512,7 @@ func (api *Client) GetUserIdentity() (*UserIdentityResponse, error) {
 }
 
 // GetUserIdentityContext will retrieve user info available per identity scopes with a custom context.
-// Slack API docs: https://api.slack.com/methods/users.identity
+// Slack API docs: https://docs.slack.dev/reference/methods/users.identity
 func (api *Client) GetUserIdentityContext(ctx context.Context) (response *UserIdentityResponse, err error) {
 	values := url.Values{
 		"token": {api.token},
@@ -538,7 +538,7 @@ func (api *Client) SetUserPhoto(image string, params UserSetPhotoParams) error {
 }
 
 // SetUserPhotoContext changes the currently authenticated user's profile image using a custom context.
-// Slack API docs: https://api.slack.com/methods/users.setPhoto
+// Slack API docs: https://docs.slack.dev/reference/methods/users.setPhoto
 func (api *Client) SetUserPhotoContext(ctx context.Context, image string, params UserSetPhotoParams) (err error) {
 	response := &SlackResponse{}
 	values := url.Values{}
@@ -567,7 +567,7 @@ func (api *Client) DeleteUserPhoto() error {
 }
 
 // DeleteUserPhotoContext deletes the current authenticated user's profile image with a custom context.
-// Slack API docs: https://api.slack.com/methods/users.deletePhoto
+// Slack API docs: https://docs.slack.dev/reference/methods/users.deletePhoto
 func (api *Client) DeleteUserPhotoContext(ctx context.Context) (err error) {
 	response := &SlackResponse{}
 	values := url.Values{
@@ -589,7 +589,7 @@ func (api *Client) SetUserRealName(realName string) error {
 }
 
 // SetUserRealNameContextWithUser will set a real name for the provided user with a custom context.
-// Slack API docs: https://api.slack.com/methods/users.profile.set
+// Slack API docs: https://docs.slack.dev/reference/methods/users.profile.set
 func (api *Client) SetUserRealNameContextWithUser(ctx context.Context, user, realName string) error {
 	profile, err := json.Marshal(
 		&struct {
@@ -684,7 +684,7 @@ func (api *Client) SetUserCustomFields(userID string, customFields map[string]Us
 //
 // See GetTeamProfile for information to retrieve possible fields for your account.
 //
-// Slack API docs: https://api.slack.com/methods/users.profile.set
+// Slack API docs: https://docs.slack.dev/reference/methods/users.profile.set
 func (api *Client) SetUserCustomFieldsContext(ctx context.Context, userID string, customFields map[string]UserProfileCustomField) error {
 
 	// Convert data to a data type with custom marshal / unmarshal
@@ -743,7 +743,7 @@ func (api *Client) SetUserCustomStatusWithUser(user, statusText, statusEmoji str
 // Otherwise, if both are "" the Slack API will unset the custom status/emoji. If statusExpiration is set to 0
 // the status will not expire.
 //
-// Slack API docs: https://api.slack.com/methods/users.profile.set
+// Slack API docs: https://docs.slack.dev/reference/methods/users.profile.set
 func (api *Client) SetUserCustomStatusContextWithUser(ctx context.Context, user, statusText, statusEmoji string, statusExpiration int64) error {
 	// This anonymous struct is for making requests to the Slack API for setting and
 	// unsetting a User's Custom Status/Emoji. To change these values we must provide a
@@ -819,7 +819,7 @@ type getUserProfileResponse struct {
 }
 
 // GetUserProfileContext retrieves a user's profile information with a context.
-// Slack API docs: https://api.slack.com/methods/users.profile.get
+// Slack API docs: https://docs.slack.dev/reference/methods/users.profile.get
 func (api *Client) GetUserProfileContext(ctx context.Context, params *GetUserProfileParameters) (*UserProfile, error) {
 	values := url.Values{"token": {api.token}}
 

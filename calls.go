@@ -23,7 +23,7 @@ type Call struct {
 
 // CallParticipant is a thin user representation which has a SlackID, ExternalID, or both.
 //
-// See: https://api.slack.com/apis/calls#users
+// See: https://docs.slack.dev/apis/web-api/using-the-calls-api#users
 type CallParticipant struct {
 	SlackID     string `json:"slack_id,omitempty"`
 	ExternalID  string `json:"external_id,omitempty"`

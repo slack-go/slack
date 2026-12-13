@@ -11,7 +11,7 @@ import (
 
 const (
 	// MaxMessageTextLength is the current maximum message length in number of characters as defined here
-	// https://api.slack.com/rtm#limits
+	// https://docs.slack.dev/legacy/legacy-rtm-api#limits
 	MaxMessageTextLength = 4000
 )
 

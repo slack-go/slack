@@ -12,7 +12,7 @@ func (api *Client) RotateTokens(configToken string, refreshToken string) (*Token
 }
 
 // RotateTokensContext exchanges a refresh token for a new app configuration token with a custom context.
-// Slack API docs: https://api.slack.com/methods/tooling.tokens.rotate
+// Slack API docs: https://docs.slack.dev/reference/methods/tooling.tokens.rotate
 func (api *Client) RotateTokensContext(ctx context.Context, configToken string, refreshToken string) (*TokenResponse, error) {
 	if configToken == "" {
 		configToken = api.configToken

@@ -166,13 +166,13 @@ func (p *AssistantThreadsSetSuggestedPromptsParameters) AddPrompt(title, message
 }
 
 // SetAssistantThreadsSugesstedPrompts sets the suggested prompts for a thread
-// @see https://api.slack.com/methods/assistant.threads.setSuggestedPrompts
+// Slack API docs: https://docs.slack.dev/reference/methods/assistant.threads.setSuggestedPrompts
 func (api *Client) SetAssistantThreadsSuggestedPrompts(params AssistantThreadsSetSuggestedPromptsParameters) (err error) {
 	return api.SetAssistantThreadsSuggestedPromptsContext(context.Background(), params)
 }
 
 // SetAssistantThreadSuggestedPromptsContext sets the suggested prompts for a thread with a custom context
-// @see https://api.slack.com/methods/assistant.threads.setSuggestedPrompts
+// Slack API docs: https://docs.slack.dev/reference/methods/assistant.threads.setSuggestedPrompts
 func (api *Client) SetAssistantThreadsSuggestedPromptsContext(ctx context.Context, params AssistantThreadsSetSuggestedPromptsParameters) (err error) {
 
 	values := url.Values{
@@ -212,7 +212,7 @@ func (api *Client) SetAssistantThreadsSuggestedPromptsContext(ctx context.Contex
 // SetAssistantThreadsStatus sets the status of a thread.
 // This method accepts either the chat:write or assistant:write scope.
 // Note: the assistant:write scope is being deprecated in favor of chat:write.
-// @see https://api.slack.com/methods/assistant.threads.setStatus
+// Slack API docs: https://docs.slack.dev/reference/methods/assistant.threads.setStatus
 func (api *Client) SetAssistantThreadsStatus(params AssistantThreadsSetStatusParameters) (err error) {
 	return api.SetAssistantThreadsStatusContext(context.Background(), params)
 }
@@ -220,7 +220,7 @@ func (api *Client) SetAssistantThreadsStatus(params AssistantThreadsSetStatusPar
 // SetAssistantThreadsStatusContext sets the status of a thread with a custom context.
 // This method accepts either the chat:write or assistant:write scope.
 // Note: the assistant:write scope is being deprecated in favor of chat:write.
-// @see https://api.slack.com/methods/assistant.threads.setStatus
+// Slack API docs: https://docs.slack.dev/reference/methods/assistant.threads.setStatus
 func (api *Client) SetAssistantThreadsStatusContext(ctx context.Context, params AssistantThreadsSetStatusParameters) (err error) {
 
 	values := url.Values{
@@ -265,13 +265,13 @@ func (api *Client) SetAssistantThreadsStatusContext(ctx context.Context, params 
 }
 
 // SetAssistantThreadsTitle sets the title of a thread
-// @see https://api.slack.com/methods/assistant.threads.setTitle
+// Slack API docs: https://docs.slack.dev/reference/methods/assistant.threads.setTitle
 func (api *Client) SetAssistantThreadsTitle(params AssistantThreadsSetTitleParameters) (err error) {
 	return api.SetAssistantThreadsTitleContext(context.Background(), params)
 }
 
 // SetAssistantThreadsTitleContext sets the title of a thread with a custom context
-// @see https://api.slack.com/methods/assistant.threads.setTitle
+// Slack API docs: https://docs.slack.dev/reference/methods/assistant.threads.setTitle
 func (api *Client) SetAssistantThreadsTitleContext(ctx context.Context, params AssistantThreadsSetTitleParameters) (err error) {
 
 	values := url.Values{

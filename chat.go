@@ -99,7 +99,7 @@ func (api *Client) DeleteMessage(channel, messageTimestamp string) (string, stri
 }
 
 // DeleteMessageContext deletes a message in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.delete
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.delete
 func (api *Client) DeleteMessageContext(ctx context.Context, channel, messageTimestamp string) (string, string, error) {
 	respChannel, respTimestamp, _, err := api.SendMessageContext(
 		ctx,
@@ -110,15 +110,15 @@ func (api *Client) DeleteMessageContext(ctx context.Context, channel, messageTim
 }
 
 // ScheduleMessage sends a message to a channel.
-// Message is escaped by default according to https://api.slack.com/docs/formatting
-// Use http://davestevens.github.io/slack-message-builder/ to help crafting your message.
+// Message is escaped by default according to https://docs.slack.dev/messaging/formatting-message-text#escaping
+// Use https://davestevens.github.io/slack-message-builder/ to help crafting your message.
 // For more details, see ScheduleMessageContext documentation.
 func (api *Client) ScheduleMessage(channelID, postAt string, options ...MsgOption) (string, string, error) {
 	return api.ScheduleMessageContext(context.Background(), channelID, postAt, options...)
 }
 
 // ScheduleMessageContext sends a message to a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.scheduleMessage
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.scheduleMessage
 func (api *Client) ScheduleMessageContext(ctx context.Context, channelID, postAt string, options ...MsgOption) (string, string, error) {
 	respChannel, scheduledMessageID, _, err := api.SendMessageContext(
 		ctx,
@@ -130,15 +130,15 @@ func (api *Client) ScheduleMessageContext(ctx context.Context, channelID, postAt
 }
 
 // PostMessage sends a message to a channel.
-// Message is escaped by default according to https://api.slack.com/docs/formatting
-// Use http://davestevens.github.io/slack-message-builder/ to help crafting your message.
+// Message is escaped by default according to https://docs.slack.dev/messaging/formatting-message-text#escaping
+// Use https://davestevens.github.io/slack-message-builder/ to help crafting your message.
 // For more details, see PostMessageContext documentation.
 func (api *Client) PostMessage(channelID string, options ...MsgOption) (string, string, error) {
 	return api.PostMessageContext(context.Background(), channelID, options...)
 }
 
 // PostMessageContext sends a message to a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.postMessage
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.postMessage
 func (api *Client) PostMessageContext(ctx context.Context, channelID string, options ...MsgOption) (string, string, error) {
 	respChannel, respTimestamp, _, err := api.SendMessageContext(
 		ctx,
@@ -162,7 +162,7 @@ func (api *Client) PostMessageWithResponse(channelID string, options ...MsgOptio
 // response's message object, such as Message.ThreadTimestamp, which can be
 // used to detect that a threaded reply was posted un-threaded because its
 // parent message was deleted.
-// Slack API docs: https://api.slack.com/methods/chat.postMessage
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.postMessage
 func (api *Client) PostMessageWithResponseContext(ctx context.Context, channelID string, options ...MsgOption) (string, string, Message, error) {
 	response, err := api.sendResponseFull(
 		ctx,
@@ -177,15 +177,15 @@ func (api *Client) PostMessageWithResponseContext(ctx context.Context, channelID
 }
 
 // PostEphemeral sends an ephemeral message to a user in a channel.
-// Message is escaped by default according to https://api.slack.com/docs/formatting
-// Use http://davestevens.github.io/slack-message-builder/ to help crafting your message.
+// Message is escaped by default according to https://docs.slack.dev/messaging/formatting-message-text#escaping
+// Use https://davestevens.github.io/slack-message-builder/ to help crafting your message.
 // For more details, see PostEphemeralContext documentation.
 func (api *Client) PostEphemeral(channelID, userID string, options ...MsgOption) (string, error) {
 	return api.PostEphemeralContext(context.Background(), channelID, userID, options...)
 }
 
 // PostEphemeralContext sends an ephemeral message to a user in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.postEphemeral
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.postEphemeral
 func (api *Client) PostEphemeralContext(ctx context.Context, channelID, userID string, options ...MsgOption) (timestamp string, err error) {
 	_, timestamp, _, err = api.SendMessageContext(
 		ctx,
@@ -203,7 +203,7 @@ func (api *Client) UpdateMessage(channelID, timestamp string, options ...MsgOpti
 }
 
 // UpdateMessageContext updates a message in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.update
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.update
 func (api *Client) UpdateMessageContext(ctx context.Context, channelID, timestamp string, options ...MsgOption) (string, string, string, error) {
 	return api.SendMessageContext(
 		ctx,
@@ -220,7 +220,7 @@ func (api *Client) UnfurlMessage(channelID, timestamp string, unfurls map[string
 }
 
 // UnfurlMessageContext unfurls a message in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.unfurl
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.unfurl
 func (api *Client) UnfurlMessageContext(ctx context.Context, channelID, timestamp string, unfurls map[string]Attachment, options ...MsgOption) (string, string, string, error) {
 	return api.SendMessageContext(ctx, channelID, MsgOptionUnfurl(timestamp, unfurls), MsgOptionCompose(options...))
 }
@@ -232,7 +232,7 @@ func (api *Client) UnfurlMessageWithAuthURL(channelID, timestamp string, userAut
 }
 
 // UnfurlMessageWithAuthURLContext sends an unfurl request containing an authentication URL with a custom context.
-// For more details see: https://api.slack.com/reference/messaging/link-unfurling#authenticated_unfurls
+// For more details see: https://docs.slack.dev/messaging/unfurling-links-in-messages#authenticated_unfurls
 func (api *Client) UnfurlMessageWithAuthURLContext(ctx context.Context, channelID, timestamp string, userAuthURL string, options ...MsgOption) (string, string, string, error) {
 	return api.SendMessageContext(ctx, channelID, MsgOptionUnfurlAuthURL(timestamp, userAuthURL), MsgOptionCompose(options...))
 }
@@ -244,7 +244,7 @@ func (api *Client) UnfurlMessageWorkObject(channelID, timestamp string, unfurls 
 }
 
 // UnfurlMessageWorkObjectContext unfurls a message with Work Objects metadata with a custom context.
-// This enables rich Work Object previews as described in https://docs.slack.dev/messaging/work-objects/
+// This enables rich Work Object previews as described in https://docs.slack.dev/messaging/work-objects-implementation#implementation-unfurl
 // unfurls may be nil to send only Work Object metadata (no legacy attachment unfurls).
 func (api *Client) UnfurlMessageWorkObjectContext(ctx context.Context, channelID, timestamp string, unfurls map[string]Attachment, metadata WorkObjectMetadata, options ...MsgOption) (string, string, string, error) {
 	return api.SendMessageContext(ctx, channelID, MsgOptionUnfurlWorkObject(timestamp, unfurls, metadata), MsgOptionCompose(options...))
@@ -259,7 +259,7 @@ func (api *Client) UnfurlMessageByID(unfurlID, source string, unfurls map[string
 
 // UnfurlMessageByIDContext unfurls by unfurl_id and source with a custom context.
 // Both unfurl_id and source must be provided together (alternative to channel + ts).
-// Slack API docs: https://api.slack.com/methods/chat.unfurl
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.unfurl
 func (api *Client) UnfurlMessageByIDContext(ctx context.Context, unfurlID, source string, unfurls map[string]Attachment, options ...MsgOption) (string, string, string, error) {
 	return api.SendMessageContext(ctx, "", MsgOptionUnfurlByID(unfurlID, source, unfurls), MsgOptionCompose(options...))
 }
@@ -271,7 +271,7 @@ func (api *Client) SendMessage(channel string, options ...MsgOption) (string, st
 }
 
 // SendMessageContext more flexible method for configuring messages with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.postMessage
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.postMessage
 func (api *Client) SendMessageContext(ctx context.Context, channelID string, options ...MsgOption) (_channel string, _timestampOrScheduledMessageID string, _text string, err error) {
 	response, err := api.sendResponseFull(ctx, channelID, options...)
 	if response == nil {
@@ -322,8 +322,8 @@ func (api *Client) sendResponseFull(ctx context.Context, channelID string, optio
 }
 
 func redactToken(b []byte) []byte {
-	// See https://api.slack.com/authentication/token-types
-	// and https://api.slack.com/authentication/rotation
+	// See https://docs.slack.dev/authentication/tokens
+	// and https://docs.slack.dev/authentication/using-token-rotation
 	re := regexp.MustCompile(`(token=x[a-z.]+)-[0-9A-Za-z-]+`)
 	// Keep "token=" and the first element of the token, which identifies its type
 	// (this could be useful for debugging, e.g. when using a wrong token).
@@ -625,7 +625,7 @@ func MsgOptionUnfurlAuthMessage(timestamp string, msg string) MsgOption {
 }
 
 // MsgOptionUnfurlAuthBlocks sets Block Kit blocks for the auth prompt (overrides default buttons).
-// See https://docs.slack.com/methods/chat.unfurl for user_auth_blocks.
+// See https://docs.slack.dev/reference/methods/chat.unfurl for user_auth_blocks.
 func MsgOptionUnfurlAuthBlocks(timestamp string, blocks ...Block) MsgOption {
 	return func(config *sendConfig) error {
 		config.setAPIMethod(chatUnfurl)
@@ -844,7 +844,7 @@ func MsgOptionMetadata(metadata SlackMetadata) MsgOption {
 }
 
 // MsgOptionWorkObjectMetadata sets Work Objects metadata for unfurls and messages
-// This enables Work Objects support as described in https://docs.slack.dev/messaging/work-objects/
+// See https://docs.slack.dev/messaging/work-objects-implementation#entity-payload-schema
 // If metadata.Entities is nil, it is marshaled as [] so the API receives a valid entities array.
 func MsgOptionWorkObjectMetadata(metadata WorkObjectMetadata) MsgOption {
 	return func(config *sendConfig) error {
@@ -1072,7 +1072,7 @@ func (api *Client) GetPermalink(params *PermalinkParameters) (string, error) {
 }
 
 // GetPermalinkContext returns the permalink for a message using a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.getPermalink
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.getPermalink
 func (api *Client) GetPermalinkContext(ctx context.Context, params *PermalinkParameters) (string, error) {
 	values := url.Values{
 		"channel":    {params.Channel},
@@ -1156,7 +1156,7 @@ func (api *Client) DeleteScheduledMessage(params *DeleteScheduledMessageParamete
 }
 
 // DeleteScheduledMessageContext deletes a pending scheduled message with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.deleteScheduledMessage
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.deleteScheduledMessage
 func (api *Client) DeleteScheduledMessageContext(ctx context.Context, params *DeleteScheduledMessageParameters) (bool, error) {
 	values := url.Values{
 		"token":                {api.token},
@@ -1183,7 +1183,7 @@ func (api *Client) StartStream(channelID string, options ...MsgOption) (string, 
 }
 
 // StartStreamContext starts a streaming message in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.startStream
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.startStream
 func (api *Client) StartStreamContext(ctx context.Context, channelID string, options ...MsgOption) (string, string, error) {
 	respChannel, respTimestamp, _, err := api.SendMessageContext(
 		ctx,
@@ -1201,7 +1201,7 @@ func (api *Client) AppendStream(channelID, timestamp string, options ...MsgOptio
 }
 
 // AppendStreamContext appends text to a streaming message with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.appendStream
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.appendStream
 func (api *Client) AppendStreamContext(ctx context.Context, channelID, timestamp string, options ...MsgOption) (string, string, error) {
 	respChannel, respTimestamp, _, err := api.SendMessageContext(
 		ctx,
@@ -1219,7 +1219,7 @@ func (api *Client) StopStream(channelID, timestamp string, options ...MsgOption)
 }
 
 // StopStreamContext stops a streaming message with a custom context.
-// Slack API docs: https://api.slack.com/methods/chat.stopStream
+// Slack API docs: https://docs.slack.dev/reference/methods/chat.stopStream
 func (api *Client) StopStreamContext(ctx context.Context, channelID, timestamp string, options ...MsgOption) (string, string, error) {
 	respChannel, respTimestamp, _, err := api.SendMessageContext(
 		ctx,

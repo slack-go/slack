@@ -34,8 +34,8 @@ type AdminRolesAddAssignmentsResponse struct {
 }
 
 // AdminRolesAddAssignments adds members to a specified role.
-// For more information see the admin.roles.addAssignments docs:
-// https://api.slack.com/methods/admin.roles.addAssignments
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.roles.addAssignments
 func (api *Client) AdminRolesAddAssignments(ctx context.Context, params AdminRolesAddAssignmentsParams) (*AdminRolesAddAssignmentsResponse, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -121,8 +121,8 @@ type AdminRolesListAssignmentsResponse struct {
 }
 
 // AdminRolesListAssignments lists assignments for roles.
-// For more information see the admin.roles.listAssignments docs:
-// https://api.slack.com/methods/admin.roles.listAssignments
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.roles.listAssignments
 func (api *Client) AdminRolesListAssignments(ctx context.Context, options ...AdminRolesListAssignmentsOption) (*AdminRolesListAssignmentsResponse, error) {
 	params := adminRolesListAssignmentsParams{}
 	for _, opt := range options {
@@ -177,8 +177,8 @@ type AdminRolesRemoveAssignmentsResponse struct {
 }
 
 // AdminRolesRemoveAssignments removes members from a specified role.
-// For more information see the admin.roles.removeAssignments docs:
-// https://api.slack.com/methods/admin.roles.removeAssignments
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.roles.removeAssignments
 func (api *Client) AdminRolesRemoveAssignments(ctx context.Context, params AdminRolesRemoveAssignmentsParams) (*AdminRolesRemoveAssignmentsResponse, error) {
 	values := url.Values{
 		"token":   {api.token},

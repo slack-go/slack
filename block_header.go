@@ -2,7 +2,7 @@ package slack
 
 // HeaderBlock defines a new block of type header
 //
-// More Information: https://api.slack.com/reference/messaging/blocks#header
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/header-block
 type HeaderBlock struct {
 	Type    MessageBlockType `json:"type"`
 	Text    *TextBlockObject `json:"text,omitempty"`

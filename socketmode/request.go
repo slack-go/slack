@@ -11,7 +11,7 @@ import "encoding/json"
 // We know that node-slack-sdk calls it an "event", that makes it hard for us to distinguish our client's own event
 // that wraps both internal events and Socket Mode "events", vs node-slack-sdk's is for the latter only.
 //
-// https://github.com/slackapi/node-slack-sdk/blob/main/packages/socket-mode/src/SocketModeClient.ts#L537
+// https://github.com/slackapi/node-slack-sdk/blob/c3f4d7109062a0356fb765d53794b7b5f6b3b5ae/packages/socket-mode/src/SocketModeClient.ts#L537
 type Request struct {
 	Type string `json:"type"`
 

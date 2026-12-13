@@ -436,7 +436,7 @@ const (
 // if ChannelType = "im", this is a private message
 // if ChannelType = "mpim", A message was posted in a multiparty direct message channel
 type MessageEvent struct {
-	// Basic Message Event - https://api.slack.com/events/message
+	// Basic Message Event - https://docs.slack.dev/reference/events/message
 	ClientMsgID     string       `json:"client_msg_id"`
 	Type            string       `json:"type"`
 	User            string       `json:"user"`
@@ -469,7 +469,7 @@ type MessageEvent struct {
 	// Message Subtypes
 	SubType string `json:"subtype,omitempty"`
 
-	// bot_message (https://api.slack.com/events/message/bot_message)
+	// bot_message (https://docs.slack.dev/reference/events/message/bot_message)
 	BotID      string `json:"bot_id,omitempty"`
 	Username   string `json:"username,omitempty"`
 	Icons      *Icon  `json:"icons,omitempty"`
@@ -566,16 +566,16 @@ type reactionEvent struct {
 	EventTimestamp string `json:"event_ts"`
 }
 
-// ReactionAddedEvent A reaction was added to a message - https://api.slack.com/events/reaction_added
+// ReactionAddedEvent A reaction was added to a message - https://docs.slack.dev/reference/events/reaction_added
 type ReactionAddedEvent reactionEvent
 
-// ReactionRemovedEvent A reaction was removed from a message - https://api.slack.com/events/reaction_removed
+// ReactionRemovedEvent A reaction was removed from a message - https://docs.slack.dev/reference/events/reaction_removed
 type ReactionRemovedEvent reactionEvent
 
-// PinAddedEvent An item was pinned to a channel - https://api.slack.com/events/pin_added
+// PinAddedEvent An item was pinned to a channel - https://docs.slack.dev/reference/events/pin_added
 type PinAddedEvent pinEvent
 
-// PinRemovedEvent An item was unpinned from a channel - https://api.slack.com/events/pin_removed
+// PinRemovedEvent An item was unpinned from a channel - https://docs.slack.dev/reference/events/pin_removed
 type PinRemovedEvent pinEvent
 
 type tokens struct {
@@ -583,14 +583,14 @@ type tokens struct {
 	Bot   []string `json:"bot"`
 }
 
-// TeamJoinEvent A new member joined a workspace -  https://api.slack.com/events/team_join
+// TeamJoinEvent A new member joined a workspace -  https://docs.slack.dev/reference/events/team_join
 type TeamJoinEvent struct {
 	Type           string      `json:"type"`
 	User           *slack.User `json:"user"`
 	EventTimestamp string      `json:"event_ts"`
 }
 
-// TokensRevokedEvent APP's API tokens are revoked - https://api.slack.com/events/tokens_revoked
+// TokensRevokedEvent APP's API tokens are revoked - https://docs.slack.dev/reference/events/tokens_revoked
 type TokensRevokedEvent struct {
 	Type           string `json:"type"`
 	Tokens         tokens `json:"tokens"`

@@ -26,7 +26,7 @@ func main() {
 	api := slack.New(token)
 
 	// Slack uses its own markdown-like syntax called mrkdwn.
-	// See https://api.slack.com/reference/surfaces/formatting for the full spec.
+	// See https://docs.slack.dev/messaging/formatting-message-text for the full spec.
 	mrkdwnText := `*Bold text* and _italic text_ and ~strikethrough~
 
 Inline ` + "`code`" + ` and a code block:
@@ -36,7 +36,7 @@ func main() {
 }
 ` + "```" + `
 
-A link: <https://api.slack.com|Slack API docs>
+A link: <https://docs.slack.dev/|Slack API docs>
 
 > A blockquote for emphasis
 

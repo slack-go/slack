@@ -1,6 +1,6 @@
 package slack
 
-// https://api.slack.com/reference/messaging/block-elements
+// https://docs.slack.dev/reference/block-kit/block-elements
 
 const (
 	METCheckboxGroups  MessageElementType = "checkboxes"
@@ -132,7 +132,7 @@ type BlockElements struct {
 
 // UnknownBlockElement any block element that this library does not directly support.
 // See the "Rich Elements" section at the following URL:
-// https://api.slack.com/changelog/2019-09-what-they-see-is-what-you-get-and-more-and-less
+// https://docs.slack.dev/changelog/2019/09/01/what-they-see-is-what-you-get-and-more-and-less#the_riches
 // New block element types may be introduced by Slack at any time; this is a catch-all for any such block elements.
 type UnknownBlockElement struct {
 	Type     MessageElementType `json:"type"`
@@ -148,7 +148,7 @@ func (s UnknownBlockElement) ElementType() MessageElementType {
 // in section and context blocks only. If you want a block with only an image
 // in it, you're looking for the image block.
 //
-// More Information: https://api.slack.com/reference/messaging/block-elements#image
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/image-element
 type ImageBlockElement struct {
 	Type      MessageElementType `json:"type"`
 	ImageURL  *string            `json:"image_url,omitempty"`
@@ -185,7 +185,7 @@ func NewImageBlockElementSlackFile(slackFile *SlackFileObject, altText string) *
 }
 
 // Style is a style of Button element
-// https://api.slack.com/reference/block-kit/block-elements#button__fields
+// https://docs.slack.dev/reference/block-kit/block-elements/button-element#fields
 type Style string
 
 const (
@@ -198,7 +198,7 @@ const (
 // button can be a trigger for anything from opening a simple link to starting
 // a complex workflow.
 //
-// More Information: https://api.slack.com/reference/messaging/block-elements#button
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/button-element
 type ButtonBlockElement struct {
 	Type               MessageElementType       `json:"type,omitempty"`
 	Text               *TextBlockObject         `json:"text"`
@@ -248,14 +248,14 @@ func NewButtonBlockElement(actionID, value string, text *TextBlockObject) *Butto
 
 // OptionsResponse defines the response used for select block typahead.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#external_multi_select
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/multi-select-menu-element#external_multi_select
 type OptionsResponse struct {
 	Options []*OptionBlockObject `json:"options,omitempty"`
 }
 
 // OptionGroupsResponse defines the response used for select block typahead.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#external_multi_select
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/multi-select-menu-element#external_multi_select
 type OptionGroupsResponse struct {
 	OptionGroups []*OptionGroupBlockObject `json:"option_groups,omitempty"`
 }
@@ -263,7 +263,7 @@ type OptionGroupsResponse struct {
 // SelectBlockElement defines the simplest form of select menu, with a static list
 // of options passed in when defining the element.
 //
-// More Information: https://api.slack.com/reference/messaging/block-elements#select
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/select-menu-element
 type SelectBlockElement struct {
 	Type                         string                    `json:"type,omitempty"`
 	Placeholder                  *TextBlockObject          `json:"placeholder,omitempty"`
@@ -284,7 +284,7 @@ type SelectBlockElement struct {
 
 // SelectBlockElementFilter allows filtering select element conversation options by type.
 //
-// More Information: https://api.slack.com/reference/block-kit/composition-objects#filter_conversations
+// More Information: https://docs.slack.dev/reference/block-kit/composition-objects/conversation-filter-object
 type SelectBlockElementFilter struct {
 	Include                       []string `json:"include,omitempty"`
 	ExcludeExternalSharedChannels bool     `json:"exclude_external_shared_channels,omitempty"`
@@ -356,7 +356,7 @@ func NewOptionsGroupSelectBlockElement(
 // MultiSelectBlockElement defines a multiselect menu, with a static list
 // of options passed in when defining the element.
 //
-// More Information: https://api.slack.com/reference/messaging/block-elements#multi_select
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/multi-select-menu-element
 type MultiSelectBlockElement struct {
 	Type                         string                    `json:"type,omitempty"`
 	Placeholder                  *TextBlockObject          `json:"placeholder,omitempty"`
@@ -454,7 +454,7 @@ func NewOptionsGroupMultiSelectBlockElement(
 // when a user clicks on this overflow button, they will be presented with a
 // list of options to choose from.
 //
-// More Information: https://api.slack.com/reference/messaging/block-elements#overflow
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/overflow-menu-element
 type OverflowBlockElement struct {
 	Type     MessageElementType       `json:"type"`
 	ActionID string                   `json:"action_id,omitempty"`
@@ -486,7 +486,7 @@ func (s *OverflowBlockElement) WithConfirm(confirm *ConfirmationBlockObject) *Ov
 // date from a calendar style UI. Date picker elements can be used inside of
 // section and actions blocks.
 //
-// More Information: https://api.slack.com/reference/messaging/block-elements#datepicker
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/date-picker-element
 type DatePickerBlockElement struct {
 	Type        MessageElementType       `json:"type"`
 	ActionID    string                   `json:"action_id,omitempty"`
@@ -513,7 +513,7 @@ func NewDatePickerBlockElement(actionID string) *DatePickerBlockElement {
 // time from nice UI. Time picker elements can be used inside of
 // section and actions blocks.
 //
-// More Information: https://api.slack.com/reference/messaging/block-elements#timepicker
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/time-picker-element
 type TimePickerBlockElement struct {
 	Type        MessageElementType       `json:"type"`
 	ActionID    string                   `json:"action_id,omitempty"`
@@ -539,7 +539,7 @@ func NewTimePickerBlockElement(actionID string) *TimePickerBlockElement {
 
 // DateTimePickerBlockElement defines an element that allows the selection of both
 // a date and a time of day formatted as a UNIX timestamp.
-// More Information: https://api.slack.com/reference/messaging/block-elements#datetimepicker
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/datetime-picker-element
 type DateTimePickerBlockElement struct {
 	Type            MessageElementType       `json:"type"`
 	ActionID        string                   `json:"action_id,omitempty"`
@@ -565,7 +565,7 @@ func NewDateTimePickerBlockElement(actionID string) *DateTimePickerBlockElement 
 // data.
 // email-text-input elements are currently only available in modals.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#email
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/email-input-element
 type EmailTextInputBlockElement struct {
 	Type                 MessageElementType    `json:"type"`
 	ActionID             string                `json:"action_id,omitempty"`
@@ -594,7 +594,7 @@ func NewEmailTextInputBlockElement(placeholder *TextBlockObject, actionID string
 //
 // url-text-input elements are currently only available in modals.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#url
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/url-input-element
 type URLTextInputBlockElement struct {
 	Type                 MessageElementType    `json:"type"`
 	ActionID             string                `json:"action_id,omitempty"`
@@ -623,7 +623,7 @@ func NewURLTextInputBlockElement(placeholder *TextBlockObject, actionID string) 
 // data.
 // Plain-text input elements are currently only available in modals.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#input
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/plain-text-input-element
 type PlainTextInputBlockElement struct {
 	Type                 MessageElementType    `json:"type"`
 	ActionID             string                `json:"action_id,omitempty"`
@@ -687,7 +687,7 @@ func (s *PlainTextInputBlockElement) WithDispatchActionConfig(config *DispatchAc
 
 // RichTextInputBlockElement creates a field where allows users to enter formatted text
 // in a WYSIWYG composer, offering the same messaging writing experience as in Slack
-// More Information: https://api.slack.com/reference/block-kit/block-elements#rich_text_input
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/rich-text-input-element
 type RichTextInputBlockElement struct {
 	Type                 MessageElementType    `json:"type"`
 	ActionID             string                `json:"action_id,omitempty"`
@@ -716,7 +716,7 @@ func NewRichTextInputBlockElement(placeholder *TextBlockObject, actionID string)
 // CheckboxGroupsBlockElement defines an element which allows users to choose
 // one or more items from a list of possible options.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#checkboxes
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/checkboxes-element
 type CheckboxGroupsBlockElement struct {
 	Type             MessageElementType       `json:"type"`
 	ActionID         string                   `json:"action_id,omitempty"`
@@ -744,7 +744,7 @@ func NewCheckboxGroupsBlockElement(actionID string, options ...*OptionBlockObjec
 // RadioButtonsBlockElement defines an element which lets users choose one item
 // from a list of possible options.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#radio
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/radio-button-group-element
 type RadioButtonsBlockElement struct {
 	Type          MessageElementType       `json:"type"`
 	ActionID      string                   `json:"action_id,omitempty"`
@@ -772,7 +772,7 @@ func NewRadioButtonsBlockElement(actionID string, options ...*OptionBlockObject)
 // data.
 // Number input elements are currently only available in modals.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#number
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/number-input-element
 type NumberInputBlockElement struct {
 	Type                 MessageElementType    `json:"type"`
 	IsDecimalAllowed     bool                  `json:"is_decimal_allowed"`
@@ -828,7 +828,7 @@ func (s *NumberInputBlockElement) WithDispatchActionConfig(config *DispatchActio
 //
 // File input elements are currently only available in modals.
 //
-// More Information: https://api.slack.com/reference/block-kit/block-elements#file_input
+// More Information: https://docs.slack.dev/reference/block-kit/block-elements/file-input-element
 type FileInputBlockElement struct {
 	Type      MessageElementType `json:"type"`
 	ActionID  string             `json:"action_id,omitempty"`

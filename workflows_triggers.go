@@ -72,7 +72,7 @@ type (
 // WorkflowsTriggersPermissionsAdd allows users to run a trigger that has its permission
 // type set to named_entities.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.triggers.permissions.add
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.triggers.permissions.add
 func (api *Client) WorkflowsTriggersPermissionsAdd(ctx context.Context, input *WorkflowsTriggersPermissionsAddInput) (*WorkflowsTriggersPermissionsAddOutput, error) {
 	response := struct {
 		SlackResponse
@@ -99,7 +99,7 @@ func (api *Client) WorkflowsTriggersPermissionsAdd(ctx context.Context, input *W
 // WorkflowsTriggersPermissionsList returns the permission type of a trigger and if
 // applicable, includes the entities that have been granted access.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.triggers.permissions.list
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.triggers.permissions.list
 func (api *Client) WorkflowsTriggersPermissionsList(ctx context.Context, input *WorkflowsTriggersPermissionsListInput) (*WorkflowsTriggersPermissionsListOutput, error) {
 	response := struct {
 		SlackResponse
@@ -126,7 +126,7 @@ func (api *Client) WorkflowsTriggersPermissionsList(ctx context.Context, input *
 // WorkflowsTriggersPermissionsRemove revoke an entity's access to a trigger that has its
 // permission type set to named_entities.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.triggers.permissions.remove
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.triggers.permissions.remove
 func (api *Client) WorkflowsTriggersPermissionsRemove(ctx context.Context, input *WorkflowsTriggersPermissionsRemoveInput) (*WorkflowsTriggersPermissionsRemoveOutput, error) {
 	response := struct {
 		SlackResponse
@@ -152,7 +152,7 @@ func (api *Client) WorkflowsTriggersPermissionsRemove(ctx context.Context, input
 
 // WorkflowsTriggersPermissionsSet sets the permission type for who can run a trigger.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.triggers.permissions.set
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.triggers.permissions.set
 func (api *Client) WorkflowsTriggersPermissionsSet(ctx context.Context, input *WorkflowsTriggersPermissionsSetInput) (*WorkflowsTriggersPermissionsSetOutput, error) {
 	response := struct {
 		SlackResponse

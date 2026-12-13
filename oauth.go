@@ -131,7 +131,7 @@ func GetOAuthTokenContext(ctx context.Context, client httpClient, clientID, clie
 	return response.AccessToken, response.Scope, nil
 }
 
-// GetBotOAuthToken retrieves top-level and bot AccessToken - https://api.slack.com/legacy/oauth#bot_user_access_tokens
+// GetBotOAuthToken retrieves top-level and bot AccessToken - https://docs.slack.dev/legacy/legacy-authentication/#bots
 // For more details, see GetBotOAuthTokenContext documentation.
 func GetBotOAuthToken(client httpClient, clientID, clientSecret, code, redirectURI string, opts ...OAuthOption) (accessToken string, scope string, bot OAuthResponseBot, err error) {
 	return GetBotOAuthTokenContext(context.Background(), client, clientID, clientSecret, code, redirectURI, opts...)
@@ -154,7 +154,7 @@ func GetOAuthResponse(client httpClient, clientID, clientSecret, code, redirectU
 }
 
 // GetOAuthResponseContext retrieves OAuth response with custom context.
-// Slack API docs: https://api.slack.com/methods/oauth.access
+// Slack API docs: https://docs.slack.dev/reference/methods/oauth.access
 func GetOAuthResponseContext(ctx context.Context, client httpClient, clientID, clientSecret, code, redirectURI string, opts ...OAuthOption) (resp *OAuthResponse, err error) {
 	values := url.Values{
 		"client_id":     {clientID},
@@ -177,7 +177,7 @@ func GetOAuthV2Response(client httpClient, clientID, clientSecret, code, redirec
 
 // GetOAuthV2ResponseContext with a context, gets a V2 OAuth access token response.
 // For PKCE flows, pass OAuthOptionCodeVerifier and an empty clientSecret.
-// Slack API docs: https://api.slack.com/methods/oauth.v2.access
+// Slack API docs: https://docs.slack.dev/reference/methods/oauth.v2.access
 func GetOAuthV2ResponseContext(ctx context.Context, client httpClient, clientID, clientSecret, code, redirectURI string, opts ...OAuthOption) (resp *OAuthV2Response, err error) {
 	cfg := resolveOAuthConfig(opts)
 	values := url.Values{
@@ -206,7 +206,7 @@ func RefreshOAuthV2Token(client httpClient, clientID, clientSecret, refreshToken
 
 // RefreshOAuthV2TokenContext with a context, gets a V2 OAuth access token response.
 // For PKCE public clients, pass an empty clientSecret.
-// Slack API docs: https://api.slack.com/methods/oauth.v2.access
+// Slack API docs: https://docs.slack.dev/reference/methods/oauth.v2.access
 func RefreshOAuthV2TokenContext(ctx context.Context, client httpClient, clientID, clientSecret, refreshToken string, opts ...OAuthOption) (resp *OAuthV2Response, err error) {
 	values := url.Values{
 		"client_id":     {clientID},
@@ -298,7 +298,7 @@ func GetOpenIDConnectToken(client httpClient, clientID, clientSecret, code, redi
 }
 
 // GetOpenIDConnectTokenContext with a context, gets an access token for Sign in with Slack.
-// Slack API docs: https://api.slack.com/methods/openid.connect.token
+// Slack API docs: https://docs.slack.dev/reference/methods/openid.connect.token
 func GetOpenIDConnectTokenContext(ctx context.Context, client httpClient, clientID, clientSecret, code, redirectURI string, opts ...OAuthOption) (resp *OpenIDConnectResponse, err error) {
 	values := url.Values{
 		"client_id":     {clientID},

@@ -53,7 +53,7 @@ func (api *Client) RemovePin(channel string, item ItemRef) error {
 }
 
 // RemovePinContext un-pins an item from a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/pins.remove
+// Slack API docs: https://docs.slack.dev/reference/methods/pins.remove
 func (api *Client) RemovePinContext(ctx context.Context, channel string, item ItemRef) error {
 	values := url.Values{
 		"channel": {channel},
