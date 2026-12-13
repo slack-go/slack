@@ -86,7 +86,9 @@ func NewCallBlock(callID string, options ...CallBlockOption) *CallBlock {
 	}
 
 	for _, option := range options {
-		option(block)
+		if option != nil {
+			option(block)
+		}
 	}
 
 	return block

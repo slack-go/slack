@@ -730,7 +730,9 @@ func newConversationPagination(c *Client, options ...GetConversationsOption) (cp
 	}
 
 	for _, opt := range options {
-		opt(&cp)
+		if opt != nil {
+			opt(&cp)
+		}
 	}
 
 	return cp
