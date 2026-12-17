@@ -328,9 +328,9 @@ func TestAccessoryUnmarshalNullAndUnknown(t *testing.T) {
 		input string
 		want  Accessory
 	}{
-		{"null", `null`, Accessory{UnknownElement: &UnknownBlockElement{}}},
+		{"null", `null`, Accessory{UnknownElement: &UnknownBlockElement{raw: json.RawMessage(`null`)}}},
 		{"legacy wrapper", `{"accessory":null}`, Accessory{ButtonElement: &ButtonBlockElement{Type: METButton}}},
-		{"unknown", `{"type":"future"}`, Accessory{UnknownElement: &UnknownBlockElement{Type: "future"}}},
+		{"unknown", `{"type":"future"}`, Accessory{UnknownElement: &UnknownBlockElement{Type: "future", raw: json.RawMessage(`{"type":"future"}`)}}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			accessory := Accessory{ButtonElement: &ButtonBlockElement{Type: METButton}}
