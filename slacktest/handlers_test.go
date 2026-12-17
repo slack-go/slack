@@ -32,8 +32,9 @@ func TestPostMessageHandler(t *testing.T) {
 	s.Start()
 
 	client := slack.New("ABCDEFG", slack.OptionAPIURL(s.GetAPIURL()))
-	channel, tstamp, err := client.PostMessage("foo",
+	channel, tstamp, message, err := client.PostMessageWithResponse("foo",
 		slack.MsgOptionText("some text", false),
+		slack.MsgOptionTS("123.456"),
 		slack.MsgOptionAttachments(slack.Attachment{Text: "C++ 100%"}),
 		slack.MsgOptionBlocks(slack.NewSectionBlock(slack.NewTextBlockObject(slack.PlainTextType, "C++ 100%", false, false), nil, nil)),
 		slack.MsgOptionPostMessageParameters(slack.PostMessageParameters{}),
@@ -41,6 +42,12 @@ func TestPostMessageHandler(t *testing.T) {
 	require.NoError(t, err, "should not error out")
 	assert.Equal(t, "foo", channel, "channel should be correct")
 	assert.NotEmpty(t, tstamp, "timestamp should not be empty")
+	assert.Equal(t, tstamp, message.Timestamp)
+	assert.Equal(t, "123.456", message.ThreadTimestamp)
+	assert.Equal(t, "some text", message.Text)
+	require.Len(t, message.Attachments, 1)
+	assert.Equal(t, "C++ 100%", message.Attachments[0].Text)
+	assert.Len(t, message.Blocks.BlockSet, 1)
 }
 
 func TestPostEphemeralHandler(t *testing.T) {

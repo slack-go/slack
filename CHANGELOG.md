@@ -195,6 +195,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Send an empty outputs object instead of `null` when completing a function without outputs.
 - Serialize slacktest JSON pong replies with queued WebSocket messages to prevent concurrent writes.
+- Return the posted message in slacktest's `chat.postMessage` response so
+  `PostMessageWithResponse` can read the thread timestamp, text, blocks and attachments.
 - `EditCanvas` no longer sends an empty `document_content` for changes that leave
   `DocumentContent` unset, so `delete` changes are no longer rejected with
   `invalid_arguments`.
