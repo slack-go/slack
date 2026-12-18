@@ -118,7 +118,8 @@ func (s TextBlockObject) MixedElementType() MixedElementType {
 	return MixedElementText
 }
 
-// Validate checks if TextBlockObject has valid values
+// Validate checks that the text and formatting options are valid for the text type.
+// Only mrkdwn supports verbatim, and only plain_text supports emoji.
 func (s TextBlockObject) Validate() error {
 	if s.Type != "plain_text" && s.Type != "mrkdwn" {
 		return errors.New("type must be either of plain_text or mrkdwn")
@@ -126,6 +127,10 @@ func (s TextBlockObject) Validate() error {
 
 	if s.Type == "mrkdwn" && s.Emoji != nil {
 		return errors.New("emoji cannot be set for mrkdwn type")
+	}
+
+	if s.Type == PlainTextType && s.Verbatim {
+		return errors.New("verbatim cannot be set for plain_text type")
 	}
 
 	// https://api.slack.com/reference/block-kit/composition-objects#text__fields
