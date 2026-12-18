@@ -174,6 +174,33 @@ func (c *recordingHTTPClient) Do(req *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("OK")), Request: req}, nil
 }
 
+func TestUploadToURLRequiresSource(t *testing.T) {
+	client := &recordingHTTPClient{}
+	api := New("test-token", OptionHTTPClient(client))
+
+	err := api.UploadToURL(t.Context(), UploadToURLParameters{
+		UploadURL: "https://files.slack.com/upload",
+		Filename:  "test.txt",
+	})
+
+	require.ErrorContains(t, err, "upload source")
+	require.Empty(t, client.requests)
+}
+
+func TestGetFileSendsNoBody(t *testing.T) {
+	client := &recordingHTTPClient{}
+	api := New("test-token", OptionHTTPClient(client))
+
+	err := api.GetFile("https://files.slack.com/files-pri/T1-F1/download/a.txt", io.Discard)
+
+	require.NoError(t, err)
+	require.Len(t, client.requests, 1)
+	req := client.requests[0]
+	require.Equal(t, http.MethodGet, req.Method)
+	// nil and http.NoBody both mean no body.
+	require.True(t, req.Body == nil || req.Body == http.NoBody, "GET download has a body: %T", req.Body)
+}
+
 // TestTokenOnlySentToSlack covers GHSA-3q3v-34v2-g88f: GetFile and UploadToURL attach
 // the token to the URL they are given, and a remote file's url_private is the
 // external_url its creator chose. Only https Slack URLs and the API endpoint may get it.

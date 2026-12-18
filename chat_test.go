@@ -135,8 +135,13 @@ func TestGetPermalink(t *testing.T) {
 	timeStamp := "p135854651500008"
 
 	http.HandleFunc("/chat.getPermalink", func(rw http.ResponseWriter, r *http.Request) {
-		if got, want := r.Header.Get("Content-Type"), "application/x-www-form-urlencoded"; got != want {
-			t.Errorf("request uses unexpected content type: got %s, want %s", got, want)
+		if r.Method != http.MethodGet {
+			t.Errorf("request uses unexpected method: got %s, want %s", r.Method, http.MethodGet)
+		}
+
+		// GET carries arguments in the query string, so there is no body to describe.
+		if got := r.Header.Get("Content-Type"); got != "" {
+			t.Errorf("request has unexpected content type: %s", got)
 		}
 
 		if got, want := r.URL.Query().Get("channel"), channel; got != want {
@@ -802,6 +807,43 @@ func TestMsgOptionWorkObjectMetadataNilEntities(t *testing.T) {
 	}
 	if metadataValue != `{"entities":[]}` {
 		t.Errorf("Expected metadata with empty entities array, got %q", metadataValue)
+	}
+}
+
+func TestMsgOptionWorkObjectEntityIsRefreshable(t *testing.T) {
+	tests := map[string]struct {
+		isRefreshable *bool
+		want          string
+	}{
+		"omitted when nil": {
+			want: `{"entities":[{"url":"https://example.com/task/1","external_ref":{"id":"1"},"entity_type":"slack#/entities/task","entity_payload":{}}]}`,
+		},
+		"explicit false": {
+			isRefreshable: new(false),
+			want:          `{"entities":[{"url":"https://example.com/task/1","external_ref":{"id":"1"},"entity_type":"slack#/entities/task","entity_payload":{},"is_refreshable":false}]}`,
+		},
+		"explicit true": {
+			isRefreshable: new(true),
+			want:          `{"entities":[{"url":"https://example.com/task/1","external_ref":{"id":"1"},"entity_type":"slack#/entities/task","entity_payload":{},"is_refreshable":true}]}`,
+		},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			config := &sendConfig{values: url.Values{}}
+			err := MsgOptionWorkObjectEntity(WorkObjectEntity{
+				URL:           "https://example.com/task/1",
+				ExternalRef:   WorkObjectExternalRef{ID: "1"},
+				EntityType:    EntityTypeTask,
+				EntityPayload: map[string]any{},
+				IsRefreshable: test.isRefreshable,
+			})(config)
+			require.NoError(t, err)
+			require.JSONEq(t, test.want, config.values.Get("metadata"))
+
+			var decoded WorkObjectMetadata
+			require.NoError(t, json.Unmarshal([]byte(config.values.Get("metadata")), &decoded))
+			require.Equal(t, test.isRefreshable, decoded.Entities[0].IsRefreshable)
+		})
 	}
 }
 

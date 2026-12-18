@@ -29,6 +29,9 @@ type WorkObjectEntity struct {
 	ExternalRef   WorkObjectExternalRef `json:"external_ref"`
 	EntityType    string                `json:"entity_type"`
 	EntityPayload map[string]any        `json:"entity_payload"`
+	// IsRefreshable set to false hides the refresh button and stops Slack refreshing the
+	// entity automatically. Leave it nil for Slack's default, which refreshes.
+	IsRefreshable *bool `json:"is_refreshable,omitempty"`
 }
 
 // WorkObjectMetadata represents the metadata for Work Objects

@@ -21,7 +21,8 @@ type AuditEntry struct {
 	} `json:"actor"`
 	Entity struct {
 		Type string `json:"type"`
-		// Only one of the below will be completed, based on the value of Type a user, a channel, a file, an app, a workspace, or an enterprise
+		// Only one of the fields below will be completed, based on the value of Type
+		// (a user, a channel, a file, an app, a workspace, or an enterprise).
 		User       AuditUser       `json:"user"`
 		Channel    AuditChannel    `json:"channel"`
 		File       AuditFile       `json:"file"`
@@ -108,7 +109,9 @@ type AuditLogParameters struct {
 func (api *Client) auditLogsRequest(ctx context.Context, path string, values url.Values) (*AuditLogResponse, error) {
 	response := &AuditLogResponse{}
 	// The Audit Logs API uses a different base URL (api.slack.com instead of slack.com/api)
-	_, err := getResource(ctx, api.httpclient, api.auditEndpoint+path, api.token, values, response, api)
+	headers, err := getResource(ctx, api.httpclient, api.auditEndpoint+path, api.token, values, response, api)
+	api.checkWarnings(response, path, values)
+	api.fireResponseHeaders(path, headers)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,8 @@
 package slacktest
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,8 +32,9 @@ func TestPostMessageHandler(t *testing.T) {
 	s.Start()
 
 	client := slack.New("ABCDEFG", slack.OptionAPIURL(s.GetAPIURL()))
-	channel, tstamp, err := client.PostMessage("foo",
+	channel, tstamp, message, err := client.PostMessageWithResponse("foo",
 		slack.MsgOptionText("some text", false),
+		slack.MsgOptionTS("123.456"),
 		slack.MsgOptionAttachments(slack.Attachment{Text: "C++ 100%"}),
 		slack.MsgOptionBlocks(slack.NewSectionBlock(slack.NewTextBlockObject(slack.PlainTextType, "C++ 100%", false, false), nil, nil)),
 		slack.MsgOptionPostMessageParameters(slack.PostMessageParameters{}),
@@ -39,6 +42,12 @@ func TestPostMessageHandler(t *testing.T) {
 	require.NoError(t, err, "should not error out")
 	assert.Equal(t, "foo", channel, "channel should be correct")
 	assert.NotEmpty(t, tstamp, "timestamp should not be empty")
+	assert.Equal(t, tstamp, message.Timestamp)
+	assert.Equal(t, "123.456", message.ThreadTimestamp)
+	assert.Equal(t, "some text", message.Text)
+	require.Len(t, message.Attachments, 1)
+	assert.Equal(t, "C++ 100%", message.Attachments[0].Text)
+	assert.Len(t, message.Blocks.BlockSet, 1)
 }
 
 func TestPostEphemeralHandler(t *testing.T) {
@@ -71,6 +80,15 @@ func TestServerCreateConversationHandler(t *testing.T) {
 	assert.Equal(t, "C0EAQDV4Z", conversation.ID)
 	assert.Equal(t, "U023BECGF", conversation.Creator)
 	assert.Equal(t, "endeavor", conversation.Name)
+}
+
+func TestConversationsInfoHandlerMissingChannel(t *testing.T) {
+	req := httptest.NewRequest(http.MethodPost, "/conversations.info", http.NoBody)
+	recorder := httptest.NewRecorder()
+	(&Server{}).conversationsInfoHandler(recorder, req)
+
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.JSONEq(t, `{"ok":false,"error":"missing_argument","arg":"channel"}`, recorder.Body.String())
 }
 
 func TestServerSetConversationTopicHandler(t *testing.T) {
@@ -155,6 +173,7 @@ func TestUserLookUpByEmailHandler(t *testing.T) {
 
 func TestBotInfoHandler(t *testing.T) {
 	s := NewTestServer()
+	s.BotID = "U1234567890"
 	t.Cleanup(s.Stop)
 	s.Start()
 

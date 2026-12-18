@@ -71,13 +71,13 @@ func NewSocketmodeHandler(client *Client) *SocketmodeHandler {
 }
 
 // Register a middleware or handler for an Event from socketmode
-// This most general entrypoint
+// This is the most general entrypoint
 func (r *SocketmodeHandler) Handle(et EventType, f SocketmodeHandlerFunc) {
 	r.EventMap[et] = append(r.EventMap[et], f)
 }
 
 // Register a middleware or handler for an Interaction
-// There is several types of interactions, dedicated functions lets you better handle them
+// There are several types of interactions. Dedicated functions let you better handle them.
 // See
 // * HandleInteractionBlockAction
 // * HandleShortcut
@@ -233,7 +233,7 @@ func (r *SocketmodeHandler) runEventLoop(ctx context.Context) {
 func (r *SocketmodeHandler) DispatchEvent(evt Event) {
 	var ishandled bool
 
-	// Some eventType can be further decomposed
+	// Some event types can be further decomposed
 	switch evt.Type {
 	case EventTypeInteractive:
 		ishandled = r.interactionDispatcher(&evt)

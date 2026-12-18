@@ -65,33 +65,60 @@ type Accessory struct {
 	UnknownElement             *UnknownBlockElement
 }
 
-// NewAccessory returns a new Accessory for a given block element
+// NewAccessory returns an Accessory for a supported block element passed as a
+// value or pointer.
 func NewAccessory(element BlockElement) *Accessory {
 	switch element := element.(type) {
 	case *ImageBlockElement:
 		return &Accessory{ImageElement: element}
+	case ImageBlockElement:
+		return &Accessory{ImageElement: &element}
 	case *ButtonBlockElement:
 		return &Accessory{ButtonElement: element}
+	case ButtonBlockElement:
+		return &Accessory{ButtonElement: &element}
 	case *OverflowBlockElement:
 		return &Accessory{OverflowElement: element}
+	case OverflowBlockElement:
+		return &Accessory{OverflowElement: &element}
 	case *DatePickerBlockElement:
 		return &Accessory{DatePickerElement: element}
+	case DatePickerBlockElement:
+		return &Accessory{DatePickerElement: &element}
 	case *TimePickerBlockElement:
 		return &Accessory{TimePickerElement: element}
+	case TimePickerBlockElement:
+		return &Accessory{TimePickerElement: &element}
 	case *PlainTextInputBlockElement:
 		return &Accessory{PlainTextInputElement: element}
+	case PlainTextInputBlockElement:
+		return &Accessory{PlainTextInputElement: &element}
 	case *RichTextInputBlockElement:
 		return &Accessory{RichTextInputElement: element}
+	case RichTextInputBlockElement:
+		return &Accessory{RichTextInputElement: &element}
 	case *RadioButtonsBlockElement:
 		return &Accessory{RadioButtonsElement: element}
+	case RadioButtonsBlockElement:
+		return &Accessory{RadioButtonsElement: &element}
 	case *SelectBlockElement:
 		return &Accessory{SelectElement: element}
+	case SelectBlockElement:
+		return &Accessory{SelectElement: &element}
 	case *MultiSelectBlockElement:
 		return &Accessory{MultiSelectElement: element}
+	case MultiSelectBlockElement:
+		return &Accessory{MultiSelectElement: &element}
 	case *CheckboxGroupsBlockElement:
 		return &Accessory{CheckboxGroupsBlockElement: element}
+	case CheckboxGroupsBlockElement:
+		return &Accessory{CheckboxGroupsBlockElement: &element}
 	case *WorkflowButtonBlockElement:
 		return &Accessory{WorkflowButtonElement: element}
+	case WorkflowButtonBlockElement:
+		return &Accessory{WorkflowButtonElement: &element}
+	case UnknownBlockElement:
+		return &Accessory{UnknownElement: &element}
 	default:
 		return &Accessory{UnknownElement: element.(*UnknownBlockElement)}
 	}
@@ -255,7 +282,7 @@ type SelectBlockElement struct {
 	FocusOnLoad                  bool                      `json:"focus_on_load,omitempty"`
 }
 
-// SelectBlockElementFilter allows to filter select element conversation options by type.
+// SelectBlockElementFilter allows filtering select element conversation options by type.
 //
 // More Information: https://api.slack.com/reference/block-kit/composition-objects#filter_conversations
 type SelectBlockElementFilter struct {
@@ -423,7 +450,7 @@ func NewOptionsGroupMultiSelectBlockElement(
 }
 
 // OverflowBlockElement defines the fields needed to use an overflow element.
-// And Overflow Element is like a cross between a button and a select menu -
+// An Overflow Element is like a cross between a button and a select menu -
 // when a user clicks on this overflow button, they will be presented with a
 // list of options to choose from.
 //

@@ -600,3 +600,21 @@ func TestParseEventAPIMessageGroupWithAssistantThread(t *testing.T) {
 		}
 	}
 }
+
+func TestParseEventIgnoresNilOption(t *testing.T) {
+	// A nil option must be skipped rather than called, the same way the other
+	// option-taking functions in this module skip it.
+	payload := json.RawMessage(`{"type":"event_callback","token":"x","event":{"type":"app_mention"}}`)
+
+	event, err := ParseEvent(payload, nil, OptionNoVerifyToken())
+	require.NoError(t, err)
+	require.NotEmpty(t, event.Type)
+
+	_, err = ParseEvent(payload, nil)
+	require.EqualError(t, err, "invalid verification token")
+}
+
+func TestParseActionEventIgnoresNilOption(t *testing.T) {
+	_, err := ParseActionEvent(`{"type":"interactive_message","token":"x"}`, nil)
+	require.EqualError(t, err, "invalid verification token")
+}

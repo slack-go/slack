@@ -17,8 +17,8 @@ import (
 	"github.com/slack-go/slack/internal/errorsx"
 )
 
-// UnmappedError represents error occurred when there is no mapping between given event name
-// and corresponding Go struct.
+// UnmappedError represents the error that occurs when there is no mapping between a given event name
+// and the corresponding Go struct.
 type UnmappedError struct {
 	// EventType returns event type name.
 	EventType string

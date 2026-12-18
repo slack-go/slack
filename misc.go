@@ -121,6 +121,7 @@ type SlackResponse struct {
 	ResponseMetadata ResponseMetadata      `json:"response_metadata"`
 	Needed           string                `json:"needed,omitempty"`
 	Provided         string                `json:"provided,omitempty"`
+	ErrorMessages    []string              `json:"error_messages,omitempty"`
 }
 
 // Warn returns warning information from the API response, or nil if there
@@ -175,6 +176,7 @@ type KickUserFromConversationSlackResponse struct {
 	ResponseMetadata ResponseMetadata      `json:"response_metadata"`
 	Needed           string                `json:"needed,omitempty"`
 	Provided         string                `json:"provided,omitempty"`
+	ErrorMessages    []string              `json:"error_messages,omitempty"`
 }
 
 // UnmarshalJSON implements custom unmarshaling for KickUserFromConversationSlackResponse to handle
@@ -236,7 +238,7 @@ func (t SlackResponse) Err() error {
 		return nil
 	}
 
-	return SlackErrorResponse{Err: t.Error, Errors: t.Errors, ResponseMetadata: t.ResponseMetadata, Needed: t.Needed, Provided: t.Provided}
+	return SlackErrorResponse{Err: t.Error, Errors: t.Errors, ResponseMetadata: t.ResponseMetadata, Needed: t.Needed, Provided: t.Provided, ErrorMessages: t.ErrorMessages}
 }
 
 // SlackErrorResponse brings along the metadata of errors returned by the Slack API.
@@ -248,6 +250,10 @@ type SlackErrorResponse struct {
 	// Values are preserved verbatim without interpreting separators.
 	Needed   string
 	Provided string
+	// ErrorMessages contains Slack's top-level error_messages details, when
+	// supplied. Slack doesn't document the key; it returns it for errors such
+	// as parameter_validation_failed.
+	ErrorMessages []string
 }
 
 func (r SlackErrorResponse) Error() string { return r.Err }
@@ -321,7 +327,7 @@ func downloadFile(ctx context.Context, client httpClient, token, apiEndpoint, do
 		return err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, &bytes.Buffer{})
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)
 	if err != nil {
 		return err
 	}
@@ -379,21 +385,21 @@ func jsonReq(ctx context.Context, endpoint string, body any) (req *http.Request,
 	return req, nil
 }
 
-func postLocalWithMultipartResponse(ctx context.Context, client httpClient, method, fpath, fieldname, token string, values url.Values, intf any, d Debug) error {
+func postLocalWithMultipartResponse(ctx context.Context, client httpClient, method, fpath, fieldname, token string, values url.Values, intf any, d Debug) (http.Header, error) {
 	fullpath, err := filepath.Abs(fpath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	file, err := os.Open(fullpath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer file.Close()
 
 	return postWithMultipartResponse(ctx, client, method, filepath.Base(fpath), fieldname, token, values, file, intf, d)
 }
 
-func postWithMultipartResponse(ctx context.Context, client httpClient, path, name, fieldname, token string, values url.Values, r io.Reader, intf any, d Debug) error {
+func postWithMultipartResponse(ctx context.Context, client httpClient, path, name, fieldname, token string, values url.Values, r io.Reader, intf any, d Debug) (http.Header, error) {
 	pipeReader, pipeWriter := io.Pipe()
 	// Unblock multipart writes if the request returns before consuming the body.
 	defer pipeReader.Close()
@@ -427,27 +433,27 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 
 	req, err := fileUploadReq(ctx, path, pipeReader)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Add("Content-Type", wr.FormDataContentType())
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	resp, err := client.Do(req)
 
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 
 	err = checkStatusCode(resp, d)
 	if err != nil {
-		return err
+		return resp.Header, err
 	}
 
 	select {
 	case err = <-errc:
-		return err
+		return resp.Header, err
 	default:
-		return newJSONParser(intf)(resp)
+		return resp.Header, newJSONParser(intf)(resp)
 	}
 }
 
@@ -473,7 +479,7 @@ func doPost(client httpClient, req *http.Request, parser responseParser, d Debug
 	defer resp.Body.Close()
 
 	if err = checkStatusCode(resp, d); err != nil {
-		return nil, err
+		return resp.Header, err
 	}
 
 	return resp.Header, parser(resp)
@@ -485,7 +491,7 @@ func postJSON(ctx context.Context, client httpClient, endpoint, token string, js
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	// allow retry client to re-send the request body on 429/5xx.
 	req.GetBody = func() (io.ReadCloser, error) {
@@ -514,7 +520,6 @@ func getResource(ctx context.Context, client httpClient, endpoint, token string,
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 
 	req.URL.RawQuery = values.Encode()

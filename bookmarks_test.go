@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func getTestBookmark(channelID, bookmarkID string) Bookmark {
@@ -231,4 +234,41 @@ func TestEditBookmark(t *testing.T) {
 	if err == nil {
 		t.Fatalf("Expected not found error, but got bookmark %s", bookmark.ID)
 	}
+}
+
+func TestBookmarkParentID(t *testing.T) {
+	const child = `{"id":"BkChild","parent_id":"BkFolder"}`
+	api := New(validToken, OptionHTTPClient(handlerTestClient(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/bookmarks.add", "/api/bookmarks.edit":
+			fmt.Fprintf(w, `{"ok":true,"bookmark":%s}`, child)
+		case "/api/bookmarks.list":
+			fmt.Fprintf(w, `{"ok":true,"bookmarks":[{"id":"BkRoot","parent_id":null},%s]}`, child)
+		default:
+			http.NotFound(w, r)
+		}
+	})))
+
+	added, err := api.AddBookmark("C1", AddBookmarkParameters{Title: "Child", Type: "link", Link: "https://example.com", ParentID: "BkFolder"})
+	require.NoError(t, err)
+	edited, err := api.EditBookmark("C1", "BkChild", EditBookmarkParameters{Title: new("Renamed")})
+	require.NoError(t, err)
+	listed, err := api.ListBookmarks("C1")
+	require.NoError(t, err)
+	require.Len(t, listed, 2)
+
+	assert.Equal(t, new("BkFolder"), added.ParentID)
+	assert.Equal(t, new("BkFolder"), edited.ParentID)
+	assert.Equal(t, new("BkFolder"), listed[1].ParentID)
+	assert.Nil(t, listed[0].ParentID)
+	encoded, err := json.Marshal(listed[0])
+	require.NoError(t, err)
+	assert.NotContains(t, string(encoded), `"parent_id"`)
+}
+
+func TestBookmarkRootClearsParentID(t *testing.T) {
+	bookmark := Bookmark{ParentID: new("BkFolder")}
+	require.NoError(t, json.Unmarshal([]byte(`{"id":"BkRoot","parent_id":null}`), &bookmark))
+	assert.Nil(t, bookmark.ParentID)
 }

@@ -10,7 +10,7 @@ Welcome! We are glad that you want to contribute to our project! 💖
   entry for library-visible changes; refine an existing entry when the feature is still unreleased.
 - Use conventional commit subjects and PR titles: `fix(block): preserve table cells`.
   Subjects are imperative, lowercase, and have no period. Use `!` for breaking changes.
-  If conventional commit subjects makes it for a worse read, then don't. Above conventional commits is communicating intent well.
+  If conventional commit subjects make for a worse read, then don't. Above conventional commits is communicating intent well.
 - Do not force-push or rewrite reviewed history. Add follow-up commits; PRs are squash-merged.
   Each commit should build and pass checks so regressions remain easy to bisect.
 

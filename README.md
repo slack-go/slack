@@ -1,7 +1,7 @@
 Slack API in Go [![Go Reference](https://pkg.go.dev/badge/github.com/slack-go/slack.svg)](https://pkg.go.dev/github.com/slack-go/slack) [![CI](https://github.com/slack-go/slack/actions/workflows/test.yml/badge.svg)](https://github.com/slack-go/slack/actions/workflows/test.yml)
 ===============
 
-You can chat with us on the [#slack-go](https://gophers.slack.com/archives/C02JQ98JHNC), [#slack-go-ja](https://gophers.slack.com/archives/C02HNL8EN3H) Slack channel on the [Gophers Slack](https://gophers.slack.com).
+You can chat with us on the [#slack-go](https://gophers.slack.com/archives/C02JQ98JHNC) and [#slack-go-ja](https://gophers.slack.com/archives/C02HNL8EN3H) Slack channels on the [Gophers Slack](https://gophers.slack.com).
 
 ![logo](logo.png "icon")
 
@@ -71,7 +71,7 @@ func main() {
         fmt.Printf("%s\n", err)
         return
     }
-    fmt.Printf("ID: %s, Fullname: %s, Email: %s\n", user.ID, user.Profile.RealName, user.Profile.Email)
+    fmt.Printf("ID: %s, Full name: %s, Email: %s\n", user.ID, user.Profile.RealName, user.Profile.Email)
 }
 ```
 

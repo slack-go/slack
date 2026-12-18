@@ -3,12 +3,13 @@ package slack
 import (
 	"context"
 	"encoding/json"
+	"maps"
 )
 
 type (
 	FunctionCompleteSuccessRequest struct {
-		FunctionExecutionID string            `json:"function_execution_id"`
-		Outputs             map[string]string `json:"outputs"`
+		FunctionExecutionID string         `json:"function_execution_id"`
+		Outputs             map[string]any `json:"outputs"`
 	}
 
 	FunctionCompleteErrorRequest struct {
@@ -19,10 +20,29 @@ type (
 
 type FunctionCompleteSuccessRequestOption func(opt *FunctionCompleteSuccessRequest) error
 
+// FunctionCompleteSuccessRequestOptionOutput sets string outputs. Use
+// FunctionCompleteSuccessRequestOptionOutputs for other JSON values. A later output
+// option replaces the outputs, and an empty map is ignored.
 func FunctionCompleteSuccessRequestOptionOutput(outputs map[string]string) FunctionCompleteSuccessRequestOption {
 	return func(opt *FunctionCompleteSuccessRequest) error {
+		if len(outputs) == 0 {
+			return nil
+		}
+		opt.Outputs = make(map[string]any, len(outputs))
+		for k, v := range outputs {
+			opt.Outputs[k] = v
+		}
+		return nil
+	}
+}
+
+// FunctionCompleteSuccessRequestOptionOutputs sets outputs of any JSON type, such as
+// booleans, numbers, arrays, and objects. A later output option replaces the outputs,
+// and an empty map is ignored.
+func FunctionCompleteSuccessRequestOptionOutputs(outputs map[string]any) FunctionCompleteSuccessRequestOption {
+	return func(opt *FunctionCompleteSuccessRequest) error {
 		if len(outputs) > 0 {
-			opt.Outputs = outputs
+			opt.Outputs = maps.Clone(outputs)
 		}
 		return nil
 	}
@@ -46,7 +66,7 @@ func (api *Client) FunctionCompleteSuccessContext(ctx context.Context, functionE
 		}
 	}
 	if r.Outputs == nil {
-		r.Outputs = map[string]string{}
+		r.Outputs = map[string]any{}
 	}
 
 	jsonData, err := json.Marshal(r)

@@ -104,7 +104,9 @@ func OAuthOptionCodeVerifier(verifier string) OAuthOption {
 func resolveOAuthConfig(opts []OAuthOption) oauthConfig {
 	c := oauthConfig{apiURL: APIURL}
 	for _, o := range opts {
-		o(&c)
+		if o != nil {
+			o(&c)
+		}
 	}
 	return c
 }

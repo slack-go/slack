@@ -452,9 +452,9 @@ func (smc *Client) runMessageReceiver(ctx context.Context, conn *websocket.Conn,
 // unsafeWriteSocketModeResponse sends a WebSocket message back to Slack.
 // WARNING: Call to this function must be serialized!
 //
-// Here's why - Gorilla WebSocket's Writes functions are not concurrency-safe.
+// Here's why - Gorilla WebSocket's write functions are not concurrency-safe.
 // That is, we must serialize all the writes to it with e.g. a goroutine or mutex.
-// We intentionally chose to use goroutine, which makes it harder to propagate write errors to the caller,
+// We intentionally chose to use a goroutine, which makes it harder to propagate write errors to the caller,
 // but is more computationally efficient.
 //
 // See the below for more information on this topic:

@@ -2,6 +2,7 @@ package slack
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 
@@ -150,4 +151,21 @@ func TestGetOAuthV2ResponseOmitsEmptySecret(t *testing.T) {
 	}
 	_, hasSecret := values["client_secret"]
 	assert.False(t, hasSecret, "empty client_secret should not be in form values")
+}
+
+func TestGetOAuthV2ResponseIgnoresNilOption(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/oauth.v2.access", getOAuthV2Response)
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	resp, err := GetOAuthV2Response(
+		server.Client(),
+		"client-id", "client-secret", "code", "http://localhost/callback",
+		OAuthOptionAPIURL(server.URL+"/"),
+		nil,
+	)
+	require.NoError(t, err)
+
+	assert.Equal(t, "xoxb-test-token", resp.AccessToken)
 }

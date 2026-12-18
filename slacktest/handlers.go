@@ -21,6 +21,7 @@ func contextHandler(server *Server, next http.HandlerFunc) http.Handler {
 		ctx := context.WithValue(r.Context(), ServerURLContextKey, server.GetAPIURL())
 		ctx = context.WithValue(ctx, ServerWSContextKey, server.GetWSURL())
 		ctx = context.WithValue(ctx, ServerBotNameContextKey, server.BotName)
+		ctx = context.WithValue(ctx, ServerBotIDContextKey, server.BotID)
 		ctx = context.WithValue(ctx, ServerBotChannelsContextKey, server.GetChannels())
 		ctx = context.WithValue(ctx, ServerBotGroupsContextKey, server.GetGroups())
 		ctx = context.WithValue(ctx, ServerBotHubNameContextKey, server.ServerAddr)
@@ -62,6 +63,10 @@ func (sts *Server) conversationsInfoHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	ch := values.Get("channel")
+	if ch == "" {
+		_, _ = w.Write([]byte(`{"ok":false,"error":"missing_argument","arg":"channel"}`))
+		return
+	}
 
 	response := GroupConversationResponse{
 		Ok: true,
@@ -144,10 +149,11 @@ func (sts *Server) postMessageHandler(w http.ResponseWriter, r *http.Request) {
 
 	ts := time.Now().Unix()
 	resp := &struct {
-		Ok      bool   `json:"ok"`
-		Channel string `json:"channel"`
-		Ts      string `json:"ts"`
-		Text    string `json:"text"`
+		Ok      bool            `json:"ok"`
+		Channel string          `json:"channel"`
+		Ts      string          `json:"ts"`
+		Text    string          `json:"text"`
+		Message json.RawMessage `json:"message"`
 	}{
 		Ok:      true,
 		Channel: values.Get("channel"),
@@ -200,6 +206,7 @@ func (sts *Server) postMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go sts.queueForWebsocket(string(jsonMessage), serverAddr)
+	resp.Message = jsonMessage
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
