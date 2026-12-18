@@ -207,6 +207,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ignore nil options instead of panicking in `slackevents.ParseEvent`, `slackevents.ParseActionEvent` and the OAuth token functions.
 - Preserve Slack response metadata in channel API errors, including diagnostic
   messages returned by `conversations.create`.
+- Preserve scope details and response metadata in `SlackErrorResponse` from
+  `ListPins` and `ListPinsContext` without changing the error text.
 - Preserve Slack response metadata in `GetConversationReplies`, `GetConversations`,
   `GetConversationsPaginated`, `GetAllConversations`, `GetConversationsForUser`,
   `GetUsersInConversation`, `JoinConversation`, and `GetScheduledMessages`. Errors now

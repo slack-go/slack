@@ -84,6 +84,8 @@ func (api *Client) ListPins(channel string) ([]Item, *Paging, error) {
 }
 
 // ListPinsContext returns the items pinned in a channel with a custom context.
+// Slack API errors with an error code are returned as [SlackErrorResponse].
+//
 // Slack API docs: https://docs.slack.dev/reference/methods/pins.list
 func (api *Client) ListPinsContext(ctx context.Context, channel string) ([]Item, *Paging, error) {
 	values := url.Values{
@@ -97,6 +99,10 @@ func (api *Client) ListPinsContext(ctx context.Context, channel string) ([]Item,
 		return nil, nil, err
 	}
 	if !response.Ok {
+		if err := response.Err(); err != nil {
+			return nil, nil, err
+		}
+		// SlackResponse.Err ignores blank error codes, but ok:false still means failure.
 		return nil, nil, errors.New(response.Error)
 	}
 	return response.Items, &response.Paging, nil
