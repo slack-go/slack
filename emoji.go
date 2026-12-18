@@ -17,7 +17,7 @@ func (api *Client) GetEmoji() (map[string]string, error) {
 }
 
 // GetEmojiContext retrieves all the emojis with a custom context.
-// Slack API docs: https://api.slack.com/methods/emoji.list
+// Slack API docs: https://docs.slack.dev/reference/methods/emoji.list
 func (api *Client) GetEmojiContext(ctx context.Context) (map[string]string, error) {
 	values := url.Values{
 		"token": {api.token},

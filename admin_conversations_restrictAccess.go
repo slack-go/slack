@@ -24,8 +24,8 @@ func AdminConversationsRestrictAccessAddGroupOptionTeamID(teamID string) AdminCo
 
 // AdminConversationsRestrictAccessAddGroup adds an allowlist of IDP groups
 // for accessing a channel.
-// For more information see the admin.conversations.restrictAccess.addGroup docs:
-// https://api.slack.com/methods/admin.conversations.restrictAccess.addGroup
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.restrictAccess.addGroup
 func (api *Client) AdminConversationsRestrictAccessAddGroup(ctx context.Context, channelID, groupID string, options ...AdminConversationsRestrictAccessAddGroupOption) error {
 	params := adminConversationsRestrictAccessAddGroupParams{}
 	for _, opt := range options {
@@ -77,8 +77,8 @@ type AdminConversationsRestrictAccessListGroupsResponse struct {
 
 // AdminConversationsRestrictAccessListGroups lists the allowlist of IDP groups
 // for a private channel.
-// For more information see the admin.conversations.restrictAccess.listGroups docs:
-// https://api.slack.com/methods/admin.conversations.restrictAccess.listGroups
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.restrictAccess.listGroups
 func (api *Client) AdminConversationsRestrictAccessListGroups(ctx context.Context, channelID string, options ...AdminConversationsRestrictAccessListGroupsOption) ([]string, error) {
 	params := adminConversationsRestrictAccessListGroupsParams{}
 	for _, opt := range options {
@@ -122,8 +122,8 @@ func AdminConversationsRestrictAccessRemoveGroupOptionTeamID(teamID string) Admi
 
 // AdminConversationsRestrictAccessRemoveGroup removes an IDP group from the
 // allowlist of a private channel.
-// For more information see the admin.conversations.restrictAccess.removeGroup docs:
-// https://api.slack.com/methods/admin.conversations.restrictAccess.removeGroup
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.restrictAccess.removeGroup
 func (api *Client) AdminConversationsRestrictAccessRemoveGroup(ctx context.Context, channelID, groupID string, options ...AdminConversationsRestrictAccessRemoveGroupOption) error {
 	params := adminConversationsRestrictAccessRemoveGroupParams{}
 	for _, opt := range options {

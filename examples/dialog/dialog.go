@@ -16,8 +16,8 @@ var api *slack.Client
 var signingSecret string
 
 // You can open a dialog with a user interaction. (like pushing buttons, slash commands ...)
-// https://api.slack.com/surfaces/modals
-// https://api.slack.com/interactivity/entry-points
+// https://docs.slack.dev/legacy/legacy-dialogs/#dialog
+// https://docs.slack.dev/interactivity/#user
 func main() {
 	// Get token from environment variable
 	token := os.Getenv("SLACK_BOT_TOKEN")

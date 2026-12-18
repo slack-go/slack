@@ -35,7 +35,7 @@ type DialogTrigger struct {
 }
 
 // Dialog as in Slack dialogs
-// https://api.slack.com/dialogs#option_element_attributes#top-level_dialog_attributes
+// https://docs.slack.dev/legacy/legacy-dialogs/#top-level-dialog
 type Dialog struct {
 	TriggerID      string          `json:"trigger_id"`      // Required
 	CallbackID     string          `json:"callback_id"`     // Required

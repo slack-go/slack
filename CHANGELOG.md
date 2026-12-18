@@ -1537,7 +1537,23 @@ libraries, so exercise caution if you use these.
 Previous release. See [GitHub releases](https://github.com/slack-go/slack/releases/tag/v0.17.3)
 for details.
 
-[#897]: https://github.com/slack-go/slack/issues/897
+[#726]: https://github.com/slack-go/slack/issues/726
+[#744]: https://github.com/slack-go/slack/issues/744
+[#825]: https://github.com/slack-go/slack/issues/825
+[#858]: https://github.com/slack-go/slack/issues/858
+[#897]: https://github.com/slack-go/slack/pull/897
+[#941]: https://github.com/slack-go/slack/issues/941
+[#960]: https://github.com/slack-go/slack/issues/960
+[#961]: https://github.com/slack-go/slack/issues/961
+[#967]: https://github.com/slack-go/slack/issues/967
+[#1013]: https://github.com/slack-go/slack/issues/1013
+[#1121]: https://github.com/slack-go/slack/issues/1121
+[#1158]: https://github.com/slack-go/slack/issues/1158
+[#1161]: https://github.com/slack-go/slack/issues/1161
+[#1184]: https://github.com/slack-go/slack/issues/1184
+[#1214]: https://github.com/slack-go/slack/issues/1214
+[#1218]: https://github.com/slack-go/slack/issues/1218
+[#1231]: https://github.com/slack-go/slack/issues/1231
 [#1236]: https://github.com/slack-go/slack/issues/1236
 [#1257]: https://github.com/slack-go/slack/issues/1257
 [#1144]: https://github.com/slack-go/slack/issues/1144
@@ -1551,6 +1567,7 @@ for details.
 [#1471]: https://github.com/slack-go/slack/pull/1471
 [#1472]: https://github.com/slack-go/slack/pull/1472
 [#1480]: https://github.com/slack-go/slack/pull/1480
+[#1481]: https://github.com/slack-go/slack/issues/1481
 [#1483]: https://github.com/slack-go/slack/pull/1483
 [#1488]: https://github.com/slack-go/slack/pull/1488
 [#1489]: https://github.com/slack-go/slack/pull/1489
@@ -1578,6 +1595,8 @@ for details.
 [#1533]: https://github.com/slack-go/slack/pull/1533
 [#1534]: https://github.com/slack-go/slack/pull/1534
 [#1536]: https://github.com/slack-go/slack/pull/1536
+[#1539]: https://github.com/slack-go/slack/issues/1539
+[#1540]: https://github.com/slack-go/slack/pull/1540
 [#596]: https://github.com/slack-go/slack/issues/596
 [#1541]: https://github.com/slack-go/slack/issues/1541
 [#1172]: https://github.com/slack-go/slack/issues/1172

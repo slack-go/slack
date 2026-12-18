@@ -126,12 +126,12 @@ func main() {
 
 				switch callback.Type {
 				case slack.InteractionTypeBlockActions:
-					// See https://api.slack.com/apis/connections/socket-implement#button
+					// See https://docs.slack.dev/apis/events-api/using-socket-mode#button
 
 					client.Debugf("button clicked!")
 				case slack.InteractionTypeShortcut:
 				case slack.InteractionTypeViewSubmission:
-					// See https://api.slack.com/apis/connections/socket-implement#modal
+					// See https://docs.slack.dev/apis/events-api/using-socket-mode#modal
 				case slack.InteractionTypeDialogSubmission:
 				default:
 

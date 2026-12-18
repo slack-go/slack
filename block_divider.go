@@ -2,7 +2,7 @@ package slack
 
 // DividerBlock for displaying a divider line between blocks (similar to <hr> tag in html)
 //
-// More Information: https://api.slack.com/reference/messaging/blocks#divider
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/divider-block
 type DividerBlock struct {
 	Type    MessageBlockType `json:"type"`
 	BlockID string           `json:"block_id,omitempty"`

@@ -19,7 +19,7 @@ const (
 
 // RemoteFile contains all the information for a remote file
 // For more details:
-// https://api.slack.com/messaging/files/remote
+// https://docs.slack.dev/messaging/working-with-files#remote
 type RemoteFile struct {
 	ID                         string   `json:"id"`
 	Created                    JSONTime `json:"created"`
@@ -66,8 +66,7 @@ type RemoteFile struct {
 // alternative. When using PreviewImageReader, set PreviewImageName to specify the filename
 // with proper extension (e.g., "preview.jpg") to preserve image format.
 //
-// For more details:
-// https://api.slack.com/methods/files.remote.add
+// Slack API docs: https://docs.slack.dev/reference/methods/files.remote.add
 type RemoteFileParameters struct {
 	ExternalID            string // required
 	ExternalURL           string // required
@@ -114,7 +113,7 @@ func (api *Client) AddRemoteFile(params RemoteFileParameters) (*RemoteFile, erro
 }
 
 // AddRemoteFileContext adds a remote file and setting a custom context
-// Slack API docs: https://api.slack.com/methods/files.remote.add
+// Slack API docs: https://docs.slack.dev/reference/methods/files.remote.add
 func (api *Client) AddRemoteFileContext(ctx context.Context, params RemoteFileParameters) (remotefile *RemoteFile, err error) {
 	if params.ExternalID == "" || params.ExternalURL == "" || params.Title == "" {
 		return nil, ErrParametersMissing
@@ -195,7 +194,7 @@ func (api *Client) GetRemoteFileInfo(externalID, fileID string) (remotefile *Rem
 }
 
 // GetRemoteFileInfoContext retrieves the complete remote file information given with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.remote.info
+// Slack API docs: https://docs.slack.dev/reference/methods/files.remote.info
 func (api *Client) GetRemoteFileInfoContext(ctx context.Context, externalID, fileID string) (remotefile *RemoteFile, err error) {
 	if fileID == "" && externalID == "" {
 		return nil, fmt.Errorf("either externalID or fileID is required")
@@ -226,7 +225,7 @@ func (api *Client) ShareRemoteFile(channels []string, externalID, fileID string)
 }
 
 // ShareRemoteFileContext shares a remote file to channels with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.remote.share
+// Slack API docs: https://docs.slack.dev/reference/methods/files.remote.share
 func (api *Client) ShareRemoteFileContext(ctx context.Context, channels []string, externalID, fileID string) (file *RemoteFile, err error) {
 	if len(channels) == 0 {
 		return nil, ErrParametersMissing
@@ -258,7 +257,7 @@ func (api *Client) UpdateRemoteFile(fileID string, params RemoteFileParameters) 
 }
 
 // UpdateRemoteFileContext updates a remote file with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.remote.update
+// Slack API docs: https://docs.slack.dev/reference/methods/files.remote.update
 func (api *Client) UpdateRemoteFileContext(ctx context.Context, fileID string, params RemoteFileParameters) (remotefile *RemoteFile, err error) {
 	response := &remoteFileResponseFull{}
 	values := url.Values{}
@@ -305,7 +304,7 @@ func (api *Client) RemoveRemoteFile(externalID, fileID string) (err error) {
 }
 
 // RemoveRemoteFileContext removes a remote file with a custom context
-// Slack API docs: https://api.slack.com/methods/files.remote.remove
+// Slack API docs: https://docs.slack.dev/reference/methods/files.remote.remove
 func (api *Client) RemoveRemoteFileContext(ctx context.Context, externalID, fileID string) (err error) {
 	if fileID == "" && externalID == "" {
 		return fmt.Errorf("either externalID or fileID is required")
