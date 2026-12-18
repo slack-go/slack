@@ -125,15 +125,16 @@ type SlackResponse struct {
 }
 
 // Warn returns warning information from the API response, or nil if there
-// are no warnings.
+// are no warnings. Codes is empty when only response_metadata contains warnings.
 func (t SlackResponse) Warn() *Warning {
 	if t.Warning == "" && len(t.ResponseMetadata.Warnings) == 0 {
 		return nil
 	}
-	return &Warning{
-		Codes:    strings.Split(t.Warning, ","),
-		Warnings: t.ResponseMetadata.Warnings,
+	w := &Warning{Warnings: t.ResponseMetadata.Warnings}
+	if t.Warning != "" {
+		w.Codes = strings.Split(t.Warning, ",")
 	}
+	return w
 }
 
 // warner is satisfied by any response type that can report warnings.
