@@ -212,6 +212,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `GetUsersInConversation`, `JoinConversation`, and `GetScheduledMessages`. Errors now
   keep Slack's diagnostic messages, and `OptionOnWarning` now receives
   `response_metadata.warnings`.
+- Send `max_member_count=0` when explicitly requested in `AdminConversationsLookup`.
 - Preserve Slack response metadata in responses from `users.info`, `users.list`,
   `users.lookupByEmail`, `users.getPresence`, `users.setPresence`, `users.profile.set`,
   `files.info`, `files.list`, `files.delete`, `files.comments.delete`,
