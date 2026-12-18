@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -362,6 +363,10 @@ func uploadURLHandler(rw http.ResponseWriter, r *http.Request) {
 }
 
 func urlFileUploadHandler(rw http.ResponseWriter, r *http.Request) {
+	if _, err := io.Copy(io.Discard, r.Body); err != nil {
+		http.Error(rw, err.Error(), http.StatusBadRequest)
+		return
+	}
 	rw.Header().Set("Content-Type", "text")
 	rw.Write([]byte("Ok: 200, file uploaded"))
 }
@@ -377,6 +382,43 @@ func completeURLUpload(rw http.ResponseWriter, r *http.Request) {
 		},
 		SlackResponse: SlackResponse{Ok: true}})
 	rw.Write(response)
+}
+
+func TestUploadFileContextRejectsEarlyResponse(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/files.getUploadURLExternal", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"ok":true,"upload_url":%q,"file_id":"F1"}`, "https://"+r.Host+"/upload")
+	})
+	mux.HandleFunc("/upload", func(w http.ResponseWriter, r *http.Request) {
+		// Acknowledge the multipart header before any file data is available.
+		if _, err := io.CopyN(io.Discard, r.Body, 1); err != nil {
+			t.Error(err)
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("/files.completeUploadExternal", func(w http.ResponseWriter, r *http.Request) {
+		t.Error("completed an unfinished upload")
+		completeURLUpload(w, r)
+	})
+	server := httptest.NewUnstartedServer(mux)
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+
+	source, writer := io.Pipe()
+	defer writer.Close()
+	api := New("test-token", OptionHTTPClient(server.Client()), OptionAPIURL(server.URL+"/"))
+	result := make(chan error, 1)
+	go func() {
+		_, err := api.UploadFileContext(t.Context(), UploadFileParameters{Filename: "a.txt", FileSize: 1, Reader: source})
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		require.ErrorContains(t, err, "UploadToURL")
+	case <-time.After(5 * time.Second):
+		t.Fatal("upload did not return while its file reader was blocked")
+	}
 }
 
 func TestUploadFile(t *testing.T) {

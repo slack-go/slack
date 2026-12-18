@@ -405,30 +405,18 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	defer pipeReader.Close()
 	wr := multipart.NewWriter(pipeWriter)
 
-	// The writer must be able to report an error after the request has returned.
-	errc := make(chan error, 1)
+	// A response can arrive while the source is still blocked in Read.
+	// Report the copy separately so we only wait for writes we can unblock.
+	copied := make(chan error, 1)
+	finished := make(chan error, 1)
 	go func() {
-		defer pipeWriter.Close()
-		defer wr.Close()
-		err := createFormFields(wr, values)
-		if err != nil {
-			errc <- err
-			return
+		err := writeMultipartFile(wr, values, fieldname, name, r)
+		copied <- err
+		if err == nil {
+			err = wr.Close()
 		}
-		ioWriter, err := wr.CreateFormFile(fieldname, name)
-		if err != nil {
-			errc <- err
-			return
-		}
-		_, err = io.Copy(ioWriter, r)
-		if err != nil {
-			errc <- err
-			return
-		}
-		if err = wr.Close(); err != nil {
-			errc <- err
-			return
-		}
+		finished <- err
+		_ = pipeWriter.CloseWithError(err)
 	}()
 
 	req, err := fileUploadReq(ctx, path, pipeReader)
@@ -450,11 +438,33 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	}
 
 	select {
-	case err = <-errc:
-		return resp.Header, err
+	case err := <-copied:
+		if err != nil {
+			return resp.Header, err
+		}
 	default:
-		return resp.Header, newJSONParser(intf)(resp)
+		return resp.Header, errors.New("upload response arrived before the file was fully read")
 	}
+
+	// Closing the reader releases a pending write of the multipart boundary.
+	// A fully consumed boundary still reports success.
+	_ = pipeReader.Close()
+	if err := <-finished; err != nil {
+		return resp.Header, err
+	}
+	return resp.Header, newJSONParser(intf)(resp)
+}
+
+func writeMultipartFile(w *multipart.Writer, values url.Values, fieldname, name string, r io.Reader) error {
+	if err := createFormFields(w, values); err != nil {
+		return err
+	}
+	part, err := w.CreateFormFile(fieldname, name)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(part, r)
+	return err
 }
 
 func createFormFields(mw *multipart.Writer, values url.Values) error {
