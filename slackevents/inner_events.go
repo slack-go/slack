@@ -402,7 +402,10 @@ type GridMigrationStartedEvent struct {
 	EnterpriseID string `json:"enterprise_id"`
 }
 
-// LinkSharedEvent A message was posted containing one or more links relevant to your application
+// LinkSharedEvent describes a link shared in the composer or a posted message,
+// including requests to refresh an existing unfurl.
+//
+// Slack API docs: https://docs.slack.dev/reference/events/link_shared/
 type LinkSharedEvent struct {
 	Type      string `json:"type"`
 	User      string `json:"user"`
@@ -415,6 +418,11 @@ type LinkSharedEvent struct {
 	ThreadTimeStamp  string        `json:"thread_ts"`
 	Links            []SharedLinks `json:"links"`
 	EventTimestamp   string        `json:"event_ts"`
+	UnfurlID         string        `json:"unfurl_id,omitempty"`
+	Source           string        `json:"source,omitempty"`
+	IsUnfurlRefresh  *bool         `json:"is_unfurl_refresh,omitempty"`
+	IsBotUserMember  *bool         `json:"is_bot_user_member,omitempty"`
+	UserLocale       string        `json:"user_locale,omitempty"`
 }
 
 type SharedLinks struct {
