@@ -198,7 +198,9 @@ func New(token string, options ...Option) *Client {
 	}
 
 	for _, opt := range options {
-		opt(s)
+		if opt != nil {
+			opt(s)
+		}
 	}
 
 	return s

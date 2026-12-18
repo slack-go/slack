@@ -299,7 +299,9 @@ func (api *Client) GetUserInfo(user string, options ...GetUserInfoOption) (*User
 func (api *Client) GetUserInfoContext(ctx context.Context, user string, options ...GetUserInfoOption) (*User, error) {
 	params := getUserInfoParams{includeLocale: true}
 	for _, opt := range options {
-		opt(&params)
+		if opt != nil {
+			opt(&params)
+		}
 	}
 
 	values := url.Values{
@@ -377,7 +379,9 @@ func newUserPagination(c *Client, options ...GetUsersOption) (up UserPagination)
 	}
 
 	for _, opt := range options {
-		opt(&up)
+		if opt != nil {
+			opt(&up)
+		}
 	}
 
 	return up
