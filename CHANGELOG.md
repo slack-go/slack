@@ -230,6 +230,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and processing expiry in conversation responses. Unfurled messages in attachment
   `message_blocks` can also carry an agent session. These fields follow the
   [Node SDK response types](https://github.com/slackapi/node-slack-sdk/commit/6ee26861227404cecfa26dc7e090bc46ecf2359c).
+- Accept whitespace inside an empty `errors` object in `conversations.kick` responses.
 - Decode JSON-escaped digits in `JSONTime` string timestamps.
 - Replace custom fields instead of merging them when decoding into a reused
   `UserProfileCustomFields`, `User`, or `UserProfile`. Decoding two users into the same

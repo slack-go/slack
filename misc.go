@@ -195,23 +195,20 @@ func (s *KickUserFromConversationSlackResponse) UnmarshalJSON(data []byte) error
 		return err
 	}
 
-	// Handle the errors field
-	if len(aux.ErrorsRaw) > 0 {
-		// Check if it's an empty object by looking for just "{}"
-		trimmed := bytes.TrimSpace(aux.ErrorsRaw)
-		if bytes.Equal(trimmed, []byte("{}")) {
-			// Empty object, leave errors as nil/empty slice
-			s.Errors = nil
-		} else {
-			// Try to unmarshal as array of errors
-			var errors []SlackResponseErrors
-			if err := json.Unmarshal(aux.ErrorsRaw, &errors); err != nil {
-				return err
-			}
-			s.Errors = errors
-		}
+	raw := aux.ErrorsRaw
+	if len(raw) == 0 {
+		return nil
 	}
-
+	// Slack sometimes returns an empty object instead of an array.
+	if raw[0] == '{' && bytes.Equal(bytes.TrimSpace(raw[1:]), []byte("}")) {
+		s.Errors = nil
+		return nil
+	}
+	var errs []SlackResponseErrors
+	if err := json.Unmarshal(raw, &errs); err != nil {
+		return err
+	}
+	s.Errors = errs
 	return nil
 }
 
