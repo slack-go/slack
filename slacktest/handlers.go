@@ -39,7 +39,20 @@ func usersInfoHandler(w http.ResponseWriter, _ *http.Request) {
 }
 
 func botsInfoHandler(w http.ResponseWriter, r *http.Request) {
-	_, _ = w.Write([]byte(defaultBotInfoJSON(r.Context())))
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ok": true,
+		"bot": map[string]any{
+			"id":      BotIDFromContext(r.Context()),
+			"app_id":  "A4H1JB4AZ",
+			"deleted": false,
+			"name":    BotNameFromContext(r.Context()),
+			"icons": map[string]string{
+				"image_36": "https://localhost.localdomain/img36.png",
+				"image_48": "https://localhost.localdomain/img48.png",
+				"image_72": "https://localhost.localdomain/img72.png",
+			},
+		},
+	})
 }
 
 type GroupConversationResponse struct {

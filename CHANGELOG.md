@@ -240,6 +240,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accept value forms of supported block elements in `NewAccessory`.
 - Return an error from `UploadToURL` when no upload source is provided.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
+- Escape quotes and backslashes in slacktest's `bots.info` response so
+  `GetBotInfo` returns the configured bot name and ID intact.
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.
 - Return `missing_argument` from slacktest's `conversations.info` when the channel is missing.
