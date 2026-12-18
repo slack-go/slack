@@ -3,11 +3,13 @@ package socketmode
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -32,7 +34,7 @@ func Test_passContext(t *testing.T) {
 	})
 
 	t.Run("openAndDial", func(t *testing.T) {
-		_, _, err := cli.openAndDial(ctx, func(_ string) error { return nil })
+		_, _, err := cli.openAndDial(ctx, func([]byte) {})
 
 		// should fail immediately.
 		require.ErrorIs(t, err, context.DeadlineExceeded)
@@ -149,31 +151,35 @@ func TestAck_ReturnsErrorWhenPayloadTooLarge(t *testing.T) {
 	require.ErrorContains(t, err, "silently dropped")
 }
 
-// dialTestWebSocket starts a slacktest.Server with a custom /ws handler,
-// then returns a client-side *websocket.Conn connected to it.
+// dialTestWebSocket serves one WebSocket connection with serverFunc, then
+// returns the client side of it.
 func dialTestWebSocket(t *testing.T, serverFunc func(conn *websocket.Conn)) *websocket.Conn {
 	t.Helper()
-	srv := slacktest.NewTestServer(func(c slacktest.Customize) {
-		c.Handle("/ws", slacktest.Websocket(serverFunc))
-	})
-	srv.Start()
-	t.Cleanup(srv.Stop)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			t.Errorf("accept: %v", err)
+			return
+		}
+		defer func() { _ = conn.CloseNow() }()
+		serverFunc(conn)
+	}))
+	t.Cleanup(srv.Close)
 
-	conn, _, err := websocket.DefaultDialer.Dial(srv.GetWSURL(), nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), nil)
 	if err != nil {
 		t.Fatalf("dial: %v", err)
 	}
-	t.Cleanup(func() { conn.Close() })
+	t.Cleanup(func() { _ = conn.CloseNow() })
 	return conn
 }
 
 func TestReceiveMessagesInto_WebSocketCloseError(t *testing.T) {
 	conn := dialTestWebSocket(t, func(srvConn *websocket.Conn) {
 		// Cleanly close the server side to trigger a CloseError on the client.
-		srvConn.WriteMessage(
-			websocket.CloseMessage,
-			websocket.FormatCloseMessage(websocket.CloseGoingAway, "bye"),
-		)
+		_ = srvConn.Close(websocket.StatusGoingAway, "bye")
 	})
 
 	api := slack.New("ABCDEFG")
@@ -183,7 +189,8 @@ func TestReceiveMessagesInto_WebSocketCloseError(t *testing.T) {
 	err := cli.receiveMessagesInto(context.Background(), conn, sink)
 
 	// WebSocket close errors SHOULD force a reconnect (err != nil).
-	assert.Error(t, err)
+	requireCloseStatus(t, err, 1001)
+	assert.Empty(t, cli.Events, "a close frame is not an incoming error")
 }
 
 // TestRunMessageReceiver_SurvivesMalformedJSON demonstrates the full message
@@ -196,17 +203,15 @@ func TestRunMessageReceiver_SurvivesMalformedJSON(t *testing.T) {
 		// Wait for the receiver loop to start before sending.
 		<-ready
 
+		ctx := context.Background()
 		// 1. Valid JSON message
-		srvConn.WriteMessage(websocket.TextMessage, []byte(`{"type":"hello"}`))
+		_ = srvConn.Write(ctx, websocket.MessageText, []byte(`{"type":"hello"}`))
 		// 2. Malformed JSON — should NOT kill the connection
-		srvConn.WriteMessage(websocket.TextMessage, []byte(`{not json`))
+		_ = srvConn.Write(ctx, websocket.MessageText, []byte(`{not json`))
 		// 3. Another valid message — proves the connection survived
-		srvConn.WriteMessage(websocket.TextMessage, []byte(`{"type":"disconnect"}`))
+		_ = srvConn.Write(ctx, websocket.MessageText, []byte(`{"type":"disconnect"}`))
 		// 4. Close the WebSocket — should terminate the loop
-		srvConn.WriteMessage(
-			websocket.CloseMessage,
-			websocket.FormatCloseMessage(websocket.CloseNormalClosure, "done"),
-		)
+		_ = srvConn.Close(websocket.StatusNormalClosure, "done")
 	})
 
 	api := slack.New("ABCDEFG")
@@ -235,7 +240,7 @@ func TestRunMessageReceiver_SurvivesMalformedJSON(t *testing.T) {
 	}
 
 	// The loop should exit with an error (WebSocket close triggers reconnect).
-	require.Error(t, err)
+	requireCloseStatus(t, err, 1000)
 
 	// Both valid messages should have been forwarded.
 	assert.Equal(t, []string{`{"type":"hello"}`, `{"type":"disconnect"}`}, messages)

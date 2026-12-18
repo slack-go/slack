@@ -11,10 +11,11 @@ import (
 	"reflect"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
 
 	"github.com/slack-go/slack/internal/backoff"
 	"github.com/slack-go/slack/internal/errorsx"
+	"github.com/slack-go/slack/internal/wsconn"
 )
 
 // UnmappedError represents the error that occurs when there is no mapping between a given event name
@@ -230,17 +231,16 @@ func (rtm *RTM) startRTMAndDial(useRTMStart bool) (info *Info, _ *websocket.Conn
 	if upgradeHeader.Get("Origin") == "" {
 		upgradeHeader.Set("Origin", "https://api.slack.com")
 	}
-	dialer := websocket.DefaultDialer
-	if rtm.dialer != nil {
-		dialer = rtm.dialer
-	}
-	conn, _, err := dialer.Dial(url, upgradeHeader)
+	conn, _, err := wsconn.Dial(context.Background(), url, wsconn.Options{
+		HTTPClient: rtm.dialClient,
+		Header:     upgradeHeader,
+		ReadLimit:  rtm.readLimit,
+	})
 	if err != nil {
 		rtm.Debugf("Failed to dial to the websocket: %s", err)
 		return nil, nil, err
 	}
-	conn.SetReadLimit(rtm.readLimit)
-	return info, conn, err
+	return info, conn, nil
 }
 
 // killConnection closes the active websocket and emits a disconnection event.
@@ -250,7 +250,7 @@ func (rtm *RTM) killConnection(intentional bool, cause error) (err error) {
 	rtm.Debugln("killing connection", cause)
 
 	if rtm.conn != nil {
-		err = rtm.conn.Close()
+		err = wsconn.Err(rtm.conn.CloseNow())
 	}
 
 	rtm.IncomingEvents <- RTMEvent{"disconnected", &DisconnectedEvent{Intentional: intentional, Cause: cause}}
@@ -324,16 +324,12 @@ func (rtm *RTM) handleIncomingEvents(ctx context.Context, conn *websocket.Conn, 
 	}
 }
 
+// sendWithDeadline writes msg, giving up after 10 seconds. A write that times out
+// closes the connection.
 func (rtm *RTM) sendWithDeadline(msg any) error {
-	// set a write deadline on the connection
-	if err := rtm.conn.SetWriteDeadline(time.Now().Add(10 * time.Second)); err != nil {
-		return err
-	}
-	if err := rtm.conn.WriteJSON(msg); err != nil {
-		return err
-	}
-	// remove write deadline
-	return rtm.conn.SetWriteDeadline(time.Time{})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return wsconn.WriteJSON(ctx, rtm.conn, msg)
 }
 
 // sendOutgoingMessage sends the given OutgoingMessage to the slack websocket.
@@ -382,23 +378,22 @@ func (rtm *RTM) ping() error {
 // If the read from the websocket results in a fatal error, this function will return non-nil.
 func (rtm *RTM) receiveIncomingEvent(ctx context.Context, conn *websocket.Conn, events chan json.RawMessage) error {
 	event := json.RawMessage{}
-	// NextReader errors are permanent. Keep them separate from JSON errors,
-	// since an empty message also decodes as io.ErrUnexpectedEOF.
-	_, reader, readErr := conn.NextReader()
+	// Read errors are permanent. Keep them separate from JSON errors, since an
+	// empty message also decodes as io.ErrUnexpectedEOF.
+	_, message, readErr := conn.Read(ctx)
+	readErr = wsconn.Err(readErr)
 	err := readErr
 	if readErr == nil {
-		err = json.NewDecoder(reader).Decode(&event)
-		if errors.Is(err, io.EOF) {
-			err = io.ErrUnexpectedEOF
-		}
+		err = wsconn.DecodeJSON(message, &event)
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 
-	// check if the connection was closed.
-	if websocket.IsUnexpectedCloseError(err) {
-		return err
+	// A close frame, or a connection that ends between messages, is a disconnect
+	// rather than an incoming error.
+	if _, closed := errors.AsType[*WebSocketCloseError](readErr); closed || errors.Is(readErr, io.EOF) {
+		return readErr
 	}
 
 	switch {

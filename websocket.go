@@ -6,7 +6,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
+
+	"github.com/slack-go/slack/internal/wsconn"
 )
 
 const (
@@ -14,6 +16,16 @@ const (
 	// https://api.slack.com/rtm#limits
 	MaxMessageTextLength = 4000
 )
+
+// WebSocketCloseError reports a close frame from Slack, with its status Code and
+// Reason. The RTM client reports it as the Cause of a [DisconnectedEvent]. Match it
+// with [errors.As].
+type WebSocketCloseError = wsconn.CloseError
+
+// ErrWebSocketMessageTooBig is the error for an incoming WebSocket message larger
+// than the read limit, as set with [RTMOptionReadLimit] or the Socket Mode
+// equivalent. Match it with [errors.Is].
+const ErrWebSocketMessageTooBig = wsconn.ErrMessageTooBig
 
 // RTM represents a managed websocket connection. It also supports
 // all the methods of the `Client` type.
@@ -44,9 +56,9 @@ type RTM struct {
 	// rtm.connect
 	useRTMStart bool
 
-	// dialer is a gorilla/websocket Dialer. If nil, use the default
-	// Dialer.
-	dialer *websocket.Dialer
+	// dialClient opens the WebSocket connection. If nil, use the default
+	// client.
+	dialClient *http.Client
 
 	dialHeaders http.Header
 

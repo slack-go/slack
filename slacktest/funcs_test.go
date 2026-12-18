@@ -8,7 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gorilla/websocket"
+	"github.com/coder/websocket"
+	"github.com/coder/websocket/wsjson"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -20,8 +21,8 @@ func TestWebsocketConcurrentPongAndMessages(t *testing.T) {
 	t.Cleanup(s.Stop)
 	s.Start()
 	c := dialTestWebsocket(t, s)
-	require.NoError(t, c.SetReadDeadline(time.Now().Add(10*time.Second)))
-	require.NoError(t, c.SetWriteDeadline(time.Now().Add(10*time.Second)))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
 	channels, err := getHubForServer(s.ServerAddr)
 	require.NoError(t, err)
 
@@ -48,14 +49,14 @@ func TestWebsocketConcurrentPongAndMessages(t *testing.T) {
 		defer close(pingsDone)
 		<-start
 		for i := 1; i <= count; i++ {
-			if pingErr = c.WriteJSON(slack.Ping{Type: "ping", ID: i}); pingErr != nil {
+			if pingErr = wsjson.Write(ctx, c, slack.Ping{Type: "ping", ID: i}); pingErr != nil {
 				return
 			}
 		}
 	}()
 	defer func() {
 		close(done)
-		_ = c.Close()
+		_ = c.CloseNow()
 		<-messagesDone
 		<-pingsDone
 	}()
@@ -74,7 +75,7 @@ func TestWebsocketConcurrentPongAndMessages(t *testing.T) {
 			Text    string `json:"text"`
 			ReplyTo int    `json:"reply_to"`
 		}
-		require.NoError(t, c.ReadJSON(&event))
+		require.NoError(t, wsjson.Read(ctx, c, &event))
 		switch event.Type {
 		case "message":
 			require.True(t, remainingMessages[event.Seq], "unexpected or duplicate message %d", event.Seq)
@@ -108,8 +109,7 @@ func TestWebsocketReconnectReceivesNextMessage(t *testing.T) {
 	first := dialTestWebsocket(t, s)
 	s.SendToWebsocket(`{"type":"hello"}`)
 	requireWebsocketMessage(t, first, `{"type":"hello"}`)
-	require.NoError(t, first.WriteMessage(websocket.CloseMessage,
-		websocket.FormatCloseMessage(websocket.CloseNormalClosure, "")))
+	require.NoError(t, first.Close(websocket.StatusNormalClosure, ""))
 	select {
 	case <-disconnected:
 	case <-time.After(5 * time.Second):
@@ -123,16 +123,19 @@ func TestWebsocketReconnectReceivesNextMessage(t *testing.T) {
 
 func dialTestWebsocket(t *testing.T, s *Server) *websocket.Conn {
 	t.Helper()
-	c, _, err := websocket.DefaultDialer.Dial(s.GetWSURL(), nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c, _, err := websocket.Dial(ctx, s.GetWSURL(), nil)
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = c.Close() })
+	t.Cleanup(func() { _ = c.CloseNow() })
 	return c
 }
 
 func requireWebsocketMessage(t *testing.T, c *websocket.Conn, want string) {
 	t.Helper()
-	require.NoError(t, c.SetReadDeadline(time.Now().Add(5*time.Second)))
-	_, got, err := c.ReadMessage()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, got, err := c.Read(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, want, string(got))
 }

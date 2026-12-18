@@ -6,8 +6,6 @@ import (
 	"net/url"
 	"sync"
 	"time"
-
-	"github.com/gorilla/websocket"
 )
 
 const (
@@ -90,11 +88,20 @@ func RTMOptionUseStart(b bool) RTMOption {
 	}
 }
 
-// RTMOptionDialer takes a gorilla websocket Dialer and uses it as the
-// Dialer when opening the websocket for the RTM connection.
-func RTMOptionDialer(d *websocket.Dialer) RTMOption {
+// RTMOptionDialHTTPClient sets the HTTP client that opens the RTM WebSocket
+// connection, on the first connect and every reconnect. Configure proxies, TLS, and
+// custom dialing on its Transport, which must return a writable response body for
+// the protocol switch, as [http.Transport] does. The client's Timeout bounds only the
+// opening handshake. As for [http.Client], a zero Timeout means no timeout, so a
+// handshake that never completes stops the RTM client from reconnecting.
+//
+// The default client uses the proxy from the environment, as
+// [http.ProxyFromEnvironment] describes, and gives up on the handshake after 45
+// seconds. The client set with [OptionHTTPClient] is used for Web API calls, not
+// for the WebSocket.
+func RTMOptionDialHTTPClient(client *http.Client) RTMOption {
 	return func(rtm *RTM) {
-		rtm.dialer = d
+		rtm.dialClient = client
 	}
 }
 
@@ -111,8 +118,6 @@ func RTMOptionDialHeaders(headers http.Header) RTMOption {
 // The default is unlimited; a non-positive limit also disables the limit.
 // The limit applies to each message, including all fragments, on every connection.
 // Exceeding it closes the connection and triggers the normal reconnect handling.
-// With compression enabled through a custom dialer, the limit counts compressed
-// bytes and does not bound the size after decompression.
 func RTMOptionReadLimit(limit int64) RTMOption {
 	return func(rtm *RTM) {
 		rtm.readLimit = limit

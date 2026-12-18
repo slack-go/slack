@@ -2,11 +2,10 @@ package socketmode
 
 import (
 	"encoding/json"
+	"net/http"
 	"time"
 
 	"github.com/slack-go/slack"
-
-	"github.com/gorilla/websocket"
 )
 
 type ConnectedEvent struct {
@@ -54,9 +53,9 @@ type Client struct {
 	Events              chan Event
 	socketModeResponses chan *Response
 
-	// dialer is a gorilla/websocket Dialer. If nil, use the default
-	// Dialer.
-	dialer *websocket.Dialer
+	// dialClient opens the WebSocket connection. If nil, use the default
+	// client.
+	dialClient *http.Client
 
 	readLimit int64
 
