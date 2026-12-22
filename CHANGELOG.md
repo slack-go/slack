@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `slack.FunctionCompleteSuccessRequest.Outputs` is now `map[string]any`. Calls that
 > only use `FunctionCompleteSuccessRequestOptionOutput` still compile.
 >
+> New fields in `slackevents.LinkSharedEvent` break unkeyed struct literals.
+> Use named fields, for example `slackevents.LinkSharedEvent{Type: "link_shared"}`.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -179,6 +182,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   options, no longer compiles; use `map[string]any`, or set outputs with
   `FunctionCompleteSuccessRequestOptionOutput` or
   `FunctionCompleteSuccessRequestOptionOutputs`.
+- **Breaking:** `slackevents.LinkSharedEvent` now preserves the unfurl ID, source,
+  refresh flag, bot membership and user locale from
+  [`link_shared`](https://docs.slack.dev/reference/events/link_shared/).
+  Use keyed literals when constructing events. The two flags are pointers so callers
+  can distinguish an omitted field from `false`.
 - GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
   no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
   arguments go in the query string.
