@@ -33,8 +33,8 @@ type UserPrefs struct {
 	SearchFileSort                      string `json:"search_file_sort,omitempty"`
 	SearchChannelSort                   string `json:"search_channel_sort,omitempty"`
 	SearchPeopleSort                    string `json:"search_people_sort,omitempty"`
-	ExpandInlineImages                  bool   `json:"expand_inline_images,omitempty"`
-	ExpandInternalInlineImages          bool   `json:"expand_internal_inline_images,omitempty"`
+	ExpandInlineImages                  bool   `json:"expand_inline_imgs,omitempty"`
+	ExpandInternalInlineImages          bool   `json:"expand_internal_inline_imgs,omitempty"`
 	ExpandSnippets                      bool   `json:"expand_snippets,omitempty"`
 	PostsFormattingGuide                bool   `json:"posts_formatting_guide,omitempty"`
 	SeenWelcome2                        bool   `json:"seen_welcome_2,omitempty"`

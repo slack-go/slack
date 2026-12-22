@@ -148,3 +148,30 @@ func TestJSONTime_UnmarshalJSON(t *testing.T) {
 		})
 	}
 }
+
+func TestUserPrefsUnmarshalExpandInlineImages(t *testing.T) {
+	// Slack names these prefs expand_inline_imgs and expand_internal_inline_imgs, as in
+	// the Node SDK rtm.start response type and the Java SDK rtm.start sample.
+	var carrier UserPrefsCarrier
+	require.NoError(t, json.Unmarshal([]byte(`{
+		"ok": true,
+		"prefs": {
+			"expand_inline_imgs": true,
+			"expand_internal_inline_imgs": true,
+			"expand_snippets": true
+		}
+	}`), &carrier))
+
+	require.NotNil(t, carrier.UserPrefs)
+	require.True(t, carrier.UserPrefs.ExpandInlineImages)
+	require.True(t, carrier.UserPrefs.ExpandInternalInlineImages)
+	require.True(t, carrier.UserPrefs.ExpandSnippets)
+
+	out, err := json.Marshal(carrier.UserPrefs)
+	require.NoError(t, err)
+	require.JSONEq(t, `{
+		"expand_inline_imgs": true,
+		"expand_internal_inline_imgs": true,
+		"expand_snippets": true
+	}`, string(out))
+}

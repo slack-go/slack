@@ -193,6 +193,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Decode `UserPrefs.ExpandInlineImages` and `UserPrefs.ExpandInternalInlineImages` from
+  Slack's `expand_inline_imgs` and `expand_internal_inline_imgs` keys. They read
+  `expand_inline_images` and `expand_internal_inline_images`, which Slack does not send, so
+  they were always false. See the
+  [Node SDK rtm.start response](https://github.com/slackapi/node-slack-sdk/blob/93dcf9f26db4e7b9a2526fa24bc8f68b94ca8061/packages/web-api/src/types/response/RtmStartResponse.ts#L1614-L1615).
 - Send an empty outputs object instead of `null` when completing a function without outputs.
 - Serialize slacktest JSON pong replies with queued WebSocket messages to prevent concurrent writes.
 - Return the posted message in slacktest's `chat.postMessage` response so
