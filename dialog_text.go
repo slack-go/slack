@@ -40,7 +40,9 @@ func NewTextInput(name, label, text string, options ...TextInputOption) *TextInp
 	}
 
 	for _, opt := range options {
-		opt(t)
+		if opt != nil {
+			opt(t)
+		}
 	}
 
 	return t

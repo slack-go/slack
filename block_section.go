@@ -50,7 +50,9 @@ func NewSectionBlock(textObj *TextBlockObject, fields []*TextBlockObject, access
 	}
 
 	for _, option := range options {
-		option(&block)
+		if option != nil {
+			option(&block)
+		}
 	}
 
 	return &block

@@ -348,13 +348,8 @@ func applyMsgOptions(token, channel, apiurl string, options ...MsgOption) (sendC
 	}
 	config.setAPIMethod(chatPostMessage)
 
-	for _, opt := range options {
-		if err := opt(&config); err != nil {
-			return config, err
-		}
-	}
-
-	return config, nil
+	err := MsgOptionCompose(options...)(&config)
+	return config, err
 }
 
 type sendMode string
@@ -789,10 +784,13 @@ func MsgOptionBroadcast() MsgOption {
 	}
 }
 
-// MsgOptionCompose combines multiple options into a single option.
+// MsgOptionCompose combines multiple options into a single option, skipping nil options.
 func MsgOptionCompose(options ...MsgOption) MsgOption {
 	return func(config *sendConfig) error {
 		for _, opt := range options {
+			if opt == nil {
+				continue
+			}
 			if err := opt(config); err != nil {
 				return err
 			}
