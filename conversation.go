@@ -136,7 +136,7 @@ func (api *Client) GetUsersInConversation(params *GetUsersInConversationParamete
 }
 
 // GetUsersInConversationContext returns the list of users in a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.members
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.members
 func (api *Client) GetUsersInConversationContext(ctx context.Context, params *GetUsersInConversationParameters) ([]string, string, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -172,7 +172,7 @@ func (api *Client) GetConversationsForUser(params *GetConversationsForUserParame
 }
 
 // GetConversationsForUserContext returns the list of conversations for a given user with a custom context
-// Slack API docs: https://api.slack.com/methods/users.conversations
+// Slack API docs: https://docs.slack.dev/reference/methods/users.conversations
 func (api *Client) GetConversationsForUserContext(ctx context.Context, params *GetConversationsForUserParameters) (channels []Channel, nextCursor string, err error) {
 	values := url.Values{
 		"token": {api.token},
@@ -215,7 +215,7 @@ func (api *Client) ArchiveConversation(channelID string) error {
 }
 
 // ArchiveConversationContext archives a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.archive
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.archive
 func (api *Client) ArchiveConversationContext(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":   {api.token},
@@ -238,7 +238,7 @@ func (api *Client) UnArchiveConversation(channelID string) error {
 }
 
 // UnArchiveConversationContext reverses conversation archival with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.unarchive
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.unarchive
 func (api *Client) UnArchiveConversationContext(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":   {api.token},
@@ -260,7 +260,7 @@ func (api *Client) SetTopicOfConversation(channelID, topic string) (*Channel, er
 }
 
 // SetTopicOfConversationContext sets the topic for a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.setTopic
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.setTopic
 func (api *Client) SetTopicOfConversationContext(ctx context.Context, channelID, topic string) (*Channel, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -286,7 +286,7 @@ func (api *Client) SetPurposeOfConversation(channelID, purpose string) (*Channel
 }
 
 // SetPurposeOfConversationContext sets the purpose for a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.setPurpose
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.setPurpose
 func (api *Client) SetPurposeOfConversationContext(ctx context.Context, channelID, purpose string) (*Channel, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -313,7 +313,7 @@ func (api *Client) RenameConversation(channelID, channelName string) (*Channel, 
 }
 
 // RenameConversationContext renames a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.rename
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.rename
 func (api *Client) RenameConversationContext(ctx context.Context, channelID, channelName string) (*Channel, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -340,7 +340,7 @@ func (api *Client) InviteUsersToConversation(channelID string, users ...string) 
 }
 
 // InviteUsersToConversationContext invites users to a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.invite
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.invite
 func (api *Client) InviteUsersToConversationContext(ctx context.Context, channelID string, users ...string) (*Channel, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -379,7 +379,7 @@ func (api *Client) ForceInviteUsersToConversation(channelID string, users ...str
 // ForceInviteUsersToConversationContext invites users to a channel with a custom context
 // while setting the `force` argument to true.
 //
-// Slack API docs: https://api.slack.com/methods/conversations.invite
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.invite
 func (api *Client) ForceInviteUsersToConversationContext(ctx context.Context, channelID string, users ...string) (*Channel, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -453,7 +453,7 @@ func (api *Client) InviteSharedToConversation(params InviteSharedToConversationP
 // InviteSharedToConversationContext invites emails or userIDs to a channel with a custom context.
 // This is a helper function for InviteSharedEmailsToConversation and InviteSharedUserIDsToConversation.
 // It accepts either emails or userIDs, but not both.
-// Slack API docs: https://api.slack.com/methods/conversations.inviteShared
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.inviteShared
 func (api *Client) InviteSharedToConversationContext(ctx context.Context, params InviteSharedToConversationParams) (string, bool, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -488,7 +488,7 @@ func (api *Client) KickUserFromConversation(channelID string, user string) error
 }
 
 // KickUserFromConversationContext removes a user from a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.kick
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.kick
 func (api *Client) KickUserFromConversationContext(ctx context.Context, channelID string, user string) error {
 	values := url.Values{
 		"token":   {api.token},
@@ -512,7 +512,7 @@ func (api *Client) CloseConversation(channelID string) (noOp bool, alreadyClosed
 }
 
 // CloseConversationContext closes a direct message or multi-person direct message with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.close
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.close
 func (api *Client) CloseConversationContext(ctx context.Context, channelID string) (noOp bool, alreadyClosed bool, err error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -545,7 +545,7 @@ func (api *Client) CreateConversation(params CreateConversationParams) (*Channel
 }
 
 // CreateConversationContext initiates a public or private channel-based conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.create
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.create
 func (api *Client) CreateConversationContext(ctx context.Context, params CreateConversationParams) (*Channel, error) {
 	values := url.Values{
 		"token":      {api.token},
@@ -577,7 +577,7 @@ func (api *Client) GetConversationInfo(input *GetConversationInfoInput) (*Channe
 }
 
 // GetConversationInfoContext retrieves information about a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.info
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.info
 func (api *Client) GetConversationInfoContext(ctx context.Context, input *GetConversationInfoInput) (*Channel, error) {
 	if input == nil {
 		return nil, errors.New("GetConversationInfoInput must not be nil")
@@ -608,7 +608,7 @@ func (api *Client) LeaveConversation(channelID string) (bool, error) {
 }
 
 // LeaveConversationContext leaves a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.leave
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.leave
 func (api *Client) LeaveConversationContext(ctx context.Context, channelID string) (bool, error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -641,7 +641,7 @@ func (api *Client) GetConversationReplies(params *GetConversationRepliesParamete
 }
 
 // GetConversationRepliesContext retrieves a thread of messages posted to a conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.replies
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.replies
 func (api *Client) GetConversationRepliesContext(ctx context.Context, params *GetConversationRepliesParameters) (msgs []Message, hasMore bool, nextCursor string, err error) {
 	values := url.Values{
 		"token":   {api.token},
@@ -842,7 +842,7 @@ func (api *Client) GetConversations(params *GetConversationsParameters) (channel
 }
 
 // GetConversationsContext returns the list of channels in a Slack team with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.list
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.list
 func (api *Client) GetConversationsContext(ctx context.Context, params *GetConversationsParameters) (channels []Channel, nextCursor string, err error) {
 	values := url.Values{
 		"token": {api.token},
@@ -889,7 +889,7 @@ func (api *Client) OpenConversation(params *OpenConversationParameters) (*Channe
 }
 
 // OpenConversationContext opens or resumes a direct message or multi-person direct message with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.open
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.open
 func (api *Client) OpenConversationContext(ctx context.Context, params *OpenConversationParameters) (*Channel, bool, bool, error) {
 	values := url.Values{
 		"token":     {api.token},
@@ -923,7 +923,7 @@ func (api *Client) JoinConversation(channelID string) (*Channel, string, []strin
 }
 
 // JoinConversationContext joins an existing conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.join
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.join
 func (api *Client) JoinConversationContext(ctx context.Context, channelID string) (*Channel, string, []string, error) {
 	values := url.Values{"token": {api.token}, "channel": {channelID}}
 	response := struct {
@@ -966,7 +966,7 @@ func (api *Client) GetConversationHistory(params *GetConversationHistoryParamete
 }
 
 // GetConversationHistoryContext retrieves the message history from the specified conversation with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.history
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.history
 func (api *Client) GetConversationHistoryContext(ctx context.Context, params *GetConversationHistoryParameters) (*GetConversationHistoryResponse, error) {
 	values := url.Values{"token": {api.token}, "channel": {params.ChannelID}}
 	if params.Cursor != "" {
@@ -1009,7 +1009,7 @@ func (api *Client) MarkConversation(channel, ts string) (err error) {
 }
 
 // MarkConversationContext sets the read mark of a conversation to a specific point with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.mark
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.mark
 func (api *Client) MarkConversationContext(ctx context.Context, channel, ts string) error {
 	values := url.Values{
 		"token":   {api.token},
@@ -1056,7 +1056,7 @@ func (api *Client) CreateChannelCanvas(channel string, documentContent DocumentC
 }
 
 // CreateChannelCanvasContext creates a new canvas in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/conversations.canvases.create
+// Slack API docs: https://docs.slack.dev/reference/methods/conversations.canvases.create
 func (api *Client) CreateChannelCanvasContext(ctx context.Context, channel string, documentContent DocumentContent, options ...CreateChannelCanvasOption) (string, error) {
 	params := createChannelCanvasParams{
 		documentContent: &documentContent,

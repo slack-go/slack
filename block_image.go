@@ -2,7 +2,7 @@ package slack
 
 // ImageBlock defines data required to display an image as a block element
 //
-// More Information: https://api.slack.com/reference/messaging/blocks#image
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/image-block
 type ImageBlock struct {
 	Type      MessageBlockType `json:"type"`
 	ImageURL  string           `json:"image_url,omitempty"`
@@ -20,7 +20,7 @@ func (s ImageBlock) ID() string {
 // SlackFileObject Defines an object containing Slack file information to be used in an
 // image block or image element.
 //
-// More Information: https://api.slack.com/reference/block-kit/composition-objects#slack_file
+// More Information: https://docs.slack.dev/reference/block-kit/composition-objects/slack-file-object
 type SlackFileObject struct {
 	ID  string `json:"id,omitempty"`
 	URL string `json:"url,omitempty"`

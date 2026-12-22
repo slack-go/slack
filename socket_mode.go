@@ -33,7 +33,7 @@ func (api *Client) StartSocketModeContext(ctx context.Context) (info *SocketMode
 		api.Debugln("Using WebSocket endpoint:", redact.URLOrigin(response.SocketModeConnection.URL))
 	}
 
-	// According to the API documentation at https://api.slack.com/apis/socket-mode, we
+	// According to the API documentation at https://docs.slack.dev/apis/events-api/using-socket-mode#connect, we
 	// can add a query parameter `debug_reconnects=true` to the URL to make the connection
 	// time significantly shorter (360 seconds).
 	if api.debug {

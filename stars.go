@@ -40,7 +40,7 @@ func (api *Client) AddStar(channel string, item ItemRef) error {
 }
 
 // AddStarContext stars an item in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/stars.add
+// Slack API docs: https://docs.slack.dev/reference/methods/stars.add
 func (api *Client) AddStarContext(ctx context.Context, channel string, item ItemRef) error {
 	values := url.Values{
 		"channel": {channel},
@@ -71,7 +71,7 @@ func (api *Client) RemoveStar(channel string, item ItemRef) error {
 }
 
 // RemoveStarContext removes a starred item from a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/stars.remove
+// Slack API docs: https://docs.slack.dev/reference/methods/stars.remove
 func (api *Client) RemoveStarContext(ctx context.Context, channel string, item ItemRef) error {
 	values := url.Values{
 		"channel": {channel},
@@ -102,7 +102,7 @@ func (api *Client) ListStars(params StarsParameters) ([]Item, string, error) {
 }
 
 // ListStarsContext returns information about the stars a user added with a custom context.
-// Slack API docs: https://api.slack.com/methods/stars.list
+// Slack API docs: https://docs.slack.dev/reference/methods/stars.list
 func (api *Client) ListStarsContext(ctx context.Context, params StarsParameters) ([]Item, string, error) {
 	values := url.Values{
 		"token": {api.token},

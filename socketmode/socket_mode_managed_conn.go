@@ -631,7 +631,7 @@ func (smc *Client) parseEvent(wsMsg json.RawMessage) (*Event, error) {
 
 	// See below two links for all the available message types.
 	// - https://github.com/slackapi/node-slack-sdk/blob/c3f4d7109062a0356fb765d53794b7b5f6b3b5ae/packages/socket-mode/src/SocketModeClient.ts#L533
-	// - https://api.slack.com/apis/connections/socket-implement
+	// - https://docs.slack.dev/apis/events-api/using-socket-mode#implementing
 	switch req.Type {
 	case RequestTypeHello:
 		evt = newEvent(EventTypeHello, nil, req)
@@ -645,11 +645,11 @@ func (smc *Client) parseEvent(wsMsg json.RawMessage) (*Event, error) {
 
 		evt = newEvent(EventTypeEventsAPI, eventsAPIEvent, req)
 	case RequestTypeDisconnect:
-		// See https://api.slack.com/apis/connections/socket-implement#disconnect
+		// See https://docs.slack.dev/apis/events-api/using-socket-mode#disconnect
 
 		evt = newEvent(EventTypeDisconnect, nil, req)
 	case RequestTypeSlashCommands:
-		// See https://api.slack.com/apis/connections/socket-implement#command
+		// See https://docs.slack.dev/apis/events-api/using-socket-mode#command
 		var cmd slack.SlashCommand
 
 		if err := json.Unmarshal(req.Payload, &cmd); err != nil {
@@ -659,10 +659,10 @@ func (smc *Client) parseEvent(wsMsg json.RawMessage) (*Event, error) {
 		evt = newEvent(EventTypeSlashCommand, cmd, req)
 	case RequestTypeInteractive:
 		// See belows:
-		// - https://api.slack.com/apis/connections/socket-implement#button
-		// - https://api.slack.com/apis/connections/socket-implement#home
-		// - https://api.slack.com/apis/connections/socket-implement#modal
-		// - https://api.slack.com/apis/connections/socket-implement#menu
+		// - https://docs.slack.dev/apis/events-api/using-socket-mode#button
+		// - https://docs.slack.dev/apis/events-api/using-socket-mode#home
+		// - https://docs.slack.dev/apis/events-api/using-socket-mode#modal
+		// - https://docs.slack.dev/apis/events-api/using-socket-mode#menu
 
 		var callback slack.InteractionCallback
 

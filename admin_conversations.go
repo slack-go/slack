@@ -15,8 +15,8 @@ type AdminConversationsInviteParams struct {
 }
 
 // AdminConversationsInvite invites users to a channel.
-// For more information see the admin.conversations.invite docs:
-// https://api.slack.com/methods/admin.conversations.invite
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.invite
 func (api *Client) AdminConversationsInvite(ctx context.Context, params AdminConversationsInviteParams) error {
 	values := url.Values{
 		"token":      {api.token},
@@ -34,8 +34,8 @@ func (api *Client) AdminConversationsInvite(ctx context.Context, params AdminCon
 }
 
 // AdminConversationsArchive archives a public or private channel.
-// For more information see the admin.conversations.archive docs:
-// https://api.slack.com/methods/admin.conversations.archive
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.archive
 func (api *Client) AdminConversationsArchive(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":      {api.token},
@@ -52,8 +52,8 @@ func (api *Client) AdminConversationsArchive(ctx context.Context, channelID stri
 }
 
 // AdminConversationsUnarchive unarchives a public or private channel.
-// For more information see the admin.conversations.unarchive docs:
-// https://api.slack.com/methods/admin.conversations.unarchive
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.unarchive
 func (api *Client) AdminConversationsUnarchive(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":      {api.token},
@@ -70,8 +70,8 @@ func (api *Client) AdminConversationsUnarchive(ctx context.Context, channelID st
 }
 
 // AdminConversationsRename renames a public or private channel.
-// For more information see the admin.conversations.rename docs:
-// https://api.slack.com/methods/admin.conversations.rename
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.rename
 func (api *Client) AdminConversationsRename(ctx context.Context, channelID, name string) error {
 	values := url.Values{
 		"token":      {api.token},
@@ -89,8 +89,8 @@ func (api *Client) AdminConversationsRename(ctx context.Context, channelID, name
 }
 
 // AdminConversationsDelete deletes a public or private channel.
-// For more information see the admin.conversations.delete docs:
-// https://api.slack.com/methods/admin.conversations.delete
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.delete
 func (api *Client) AdminConversationsDelete(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":      {api.token},
@@ -121,8 +121,8 @@ func AdminConversationsDisconnectSharedOptionLeavingTeamIDs(teamIDs []string) Ad
 }
 
 // AdminConversationsDisconnectShared disconnects a connected channel from one or more workspaces.
-// For more information see the admin.conversations.disconnectShared docs:
-// https://api.slack.com/methods/admin.conversations.disconnectShared
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.disconnectShared
 func (api *Client) AdminConversationsDisconnectShared(ctx context.Context, channelID string, options ...AdminConversationsDisconnectSharedOption) error {
 	params := adminConversationsDisconnectSharedParams{}
 	for _, opt := range options {
@@ -184,8 +184,8 @@ type AdminConversationsCreateResponse struct {
 }
 
 // AdminConversationsCreate creates a public or private channel-based conversation.
-// For more information see the admin.conversations.create docs:
-// https://api.slack.com/methods/admin.conversations.create
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.create
 func (api *Client) AdminConversationsCreate(ctx context.Context, name string, isPrivate bool, options ...AdminConversationsCreateOption) (string, error) {
 	params := adminConversationsCreateParams{}
 	for _, opt := range options {
@@ -233,8 +233,8 @@ type AdminConversationsGetTeamsResponse struct {
 }
 
 // AdminConversationsGetTeams gets all the workspaces a given public or private channel is connected to within this Enterprise org.
-// For more information see the admin.conversations.getTeams docs:
-// https://api.slack.com/methods/admin.conversations.getTeams
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.getTeams
 func (api *Client) AdminConversationsGetTeams(ctx context.Context, params AdminConversationsGetTeamsParams) ([]string, string, error) {
 	values := url.Values{
 		"token":      {api.token},
@@ -403,8 +403,8 @@ type AdminConversationsSearchResponse struct {
 }
 
 // AdminConversationsSearch searches for public or private channels in an Enterprise organization.
-// For more information see the admin.conversations.search docs:
-// https://api.slack.com/methods/admin.conversations.search
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.search
 func (api *Client) AdminConversationsSearch(ctx context.Context, options ...AdminConversationsSearchOption) (*AdminConversationsSearchResponse, error) {
 	params := adminConversationsSearchParams{}
 	for _, opt := range options {
@@ -533,8 +533,8 @@ func (api *Client) AdminConversationsLookup(ctx context.Context, teamIDs []strin
 }
 
 // AdminConversationsBulkArchive archives public or private channels in bulk.
-// For more information see the admin.conversations.bulkArchive docs:
-// https://api.slack.com/methods/admin.conversations.bulkArchive
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.bulkArchive
 func (api *Client) AdminConversationsBulkArchive(ctx context.Context, channelIDs []string) error {
 	values := url.Values{
 		"token":       {api.token},
@@ -551,8 +551,8 @@ func (api *Client) AdminConversationsBulkArchive(ctx context.Context, channelIDs
 }
 
 // AdminConversationsBulkDelete deletes public or private channels in bulk.
-// For more information see the admin.conversations.bulkDelete docs:
-// https://api.slack.com/methods/admin.conversations.bulkDelete
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.bulkDelete
 func (api *Client) AdminConversationsBulkDelete(ctx context.Context, channelIDs []string) error {
 	values := url.Values{
 		"token":       {api.token},
@@ -575,8 +575,8 @@ type AdminConversationsBulkMoveParams struct {
 }
 
 // AdminConversationsBulkMove moves public or private channels in bulk.
-// For more information see the admin.conversations.bulkMove docs:
-// https://api.slack.com/methods/admin.conversations.bulkMove
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.bulkMove
 func (api *Client) AdminConversationsBulkMove(ctx context.Context, params AdminConversationsBulkMoveParams) error {
 	values := url.Values{
 		"token":          {api.token},
@@ -620,8 +620,8 @@ type AdminConversationsGetConversationPrefsResponse struct {
 }
 
 // AdminConversationsGetConversationPrefs gets conversation preferences for a public or private channel.
-// For more information see the admin.conversations.getConversationPrefs docs:
-// https://api.slack.com/methods/admin.conversations.getConversationPrefs
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.getConversationPrefs
 func (api *Client) AdminConversationsGetConversationPrefs(ctx context.Context, channelID string) (*AdminConversationPrefs, error) {
 	values := url.Values{
 		"token":      {api.token},
@@ -644,8 +644,8 @@ type AdminConversationsSetConversationPrefsParams struct {
 }
 
 // AdminConversationsSetConversationPrefs sets conversation preferences for a public or private channel.
-// For more information see the admin.conversations.setConversationPrefs docs:
-// https://api.slack.com/methods/admin.conversations.setConversationPrefs
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.setConversationPrefs
 func (api *Client) AdminConversationsSetConversationPrefs(ctx context.Context, params AdminConversationsSetConversationPrefsParams) error {
 	prefsJSON, err := json.Marshal(params.Prefs)
 	if err != nil {
@@ -675,8 +675,8 @@ type AdminConversationsGetCustomRetentionResponse struct {
 }
 
 // AdminConversationsGetCustomRetention gets a conversation's custom retention policy.
-// For more information see the admin.conversations.getCustomRetention docs:
-// https://api.slack.com/methods/admin.conversations.getCustomRetention
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.getCustomRetention
 func (api *Client) AdminConversationsGetCustomRetention(ctx context.Context, channelID string) (*AdminConversationsGetCustomRetentionResponse, error) {
 	values := url.Values{
 		"token":      {api.token},
@@ -693,8 +693,8 @@ func (api *Client) AdminConversationsGetCustomRetention(ctx context.Context, cha
 }
 
 // AdminConversationsSetCustomRetention sets a conversation's custom retention policy.
-// For more information see the admin.conversations.setCustomRetention docs:
-// https://api.slack.com/methods/admin.conversations.setCustomRetention
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.setCustomRetention
 func (api *Client) AdminConversationsSetCustomRetention(ctx context.Context, channelID string, durationDays int) error {
 	values := url.Values{
 		"token":         {api.token},
@@ -712,8 +712,8 @@ func (api *Client) AdminConversationsSetCustomRetention(ctx context.Context, cha
 }
 
 // AdminConversationsRemoveCustomRetention removes a conversation's custom retention policy.
-// For more information see the admin.conversations.removeCustomRetention docs:
-// https://api.slack.com/methods/admin.conversations.removeCustomRetention
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.removeCustomRetention
 func (api *Client) AdminConversationsRemoveCustomRetention(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":      {api.token},
@@ -740,7 +740,7 @@ type AdminConversationsSetTeamsParams struct {
 
 // Set the workspaces in an Enterprise Grid organisation that connect to a public or
 // private channel.
-// See: https://api.slack.com/methods/admin.conversations.setTeams
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.setTeams
 func (api *Client) AdminConversationsSetTeams(ctx context.Context, params AdminConversationsSetTeamsParams) error {
 	values := url.Values{
 		"token":      {api.token},
@@ -771,7 +771,7 @@ func (api *Client) AdminConversationsSetTeams(ctx context.Context, params AdminC
 // ConversationsConvertToPrivate converts a public channel to a private channel. To do
 // this, you must have the admin.conversations:write scope. There are other requirements:
 // you should read the Slack documentation for more details.
-// See: https://api.slack.com/methods/admin.conversations.convertToPrivate
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.convertToPrivate
 func (api *Client) AdminConversationsConvertToPrivate(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":      []string{api.token},
@@ -790,7 +790,7 @@ func (api *Client) AdminConversationsConvertToPrivate(ctx context.Context, chann
 // ConversationsConvertToPublic converts a private channel to a public channel. To do
 // this, you must have the admin.conversations:write scope. There are other requirements:
 // you should read the Slack documentation for more details.
-// See: https://api.slack.com/methods/admin.conversations.convertToPublic
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.convertToPublic
 func (api *Client) AdminConversationsConvertToPublic(ctx context.Context, channelID string) error {
 	values := url.Values{
 		"token":      []string{api.token},

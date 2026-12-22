@@ -47,7 +47,7 @@ func (api *Client) GetBotInfo(parameters GetBotInfoParameters) (*Bot, error) {
 }
 
 // GetBotInfoContext will retrieve the complete bot information using a custom context.
-// Slack API docs: https://api.slack.com/methods/bots.info
+// Slack API docs: https://docs.slack.dev/reference/methods/bots.info
 func (api *Client) GetBotInfoContext(ctx context.Context, parameters GetBotInfoParameters) (*Bot, error) {
 	values := url.Values{
 		"token": {api.token},

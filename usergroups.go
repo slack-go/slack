@@ -102,7 +102,7 @@ func (api *Client) CreateUserGroup(userGroup UserGroup, options ...CreateUserGro
 }
 
 // CreateUserGroupContext creates a new user group with a custom context.
-// Slack API docs: https://api.slack.com/methods/usergroups.create
+// Slack API docs: https://docs.slack.dev/reference/methods/usergroups.create
 func (api *Client) CreateUserGroupContext(ctx context.Context, userGroup UserGroup, options ...CreateUserGroupOption) (UserGroup, error) {
 	params := createUserGroupParams{}
 
@@ -180,7 +180,7 @@ func (api *Client) DisableUserGroup(userGroup string, options ...DisableUserGrou
 }
 
 // DisableUserGroupContext disables an existing user group with a custom context.
-// Slack API docs: https://api.slack.com/methods/usergroups.disable
+// Slack API docs: https://docs.slack.dev/reference/methods/usergroups.disable
 func (api *Client) DisableUserGroupContext(ctx context.Context, userGroup string, options ...DisableUserGroupOption) (UserGroup, error) {
 	params := DisableUserGroupParams{}
 
@@ -238,7 +238,7 @@ func (api *Client) EnableUserGroup(userGroup string, options ...EnableUserGroupO
 }
 
 // EnableUserGroupContext enables an existing user group with a custom context.
-// Slack API docs: https://api.slack.com/methods/usergroups.enable
+// Slack API docs: https://docs.slack.dev/reference/methods/usergroups.enable
 func (api *Client) EnableUserGroupContext(ctx context.Context, userGroup string, options ...EnableUserGroupOption) (UserGroup, error) {
 	params := EnableUserGroupParams{}
 
@@ -316,7 +316,7 @@ func (api *Client) GetUserGroups(options ...GetUserGroupsOption) ([]UserGroup, e
 }
 
 // GetUserGroupsContext returns a list of user groups for the team with a custom context.
-// Slack API docs: https://api.slack.com/methods/usergroups.list
+// Slack API docs: https://docs.slack.dev/reference/methods/usergroups.list
 func (api *Client) GetUserGroupsContext(ctx context.Context, options ...GetUserGroupsOption) ([]UserGroup, error) {
 	params := GetUserGroupsParams{}
 
@@ -426,7 +426,7 @@ func (api *Client) UpdateUserGroup(userGroupID string, options ...UpdateUserGrou
 }
 
 // UpdateUserGroupContext will update an existing user group with a custom context.
-// Slack API docs: https://api.slack.com/methods/usergroups.update
+// Slack API docs: https://docs.slack.dev/reference/methods/usergroups.update
 func (api *Client) UpdateUserGroupContext(ctx context.Context, userGroupID string, options ...UpdateUserGroupsOption) (UserGroup, error) {
 	params := UpdateUserGroupsParams{}
 
@@ -508,7 +508,7 @@ func (api *Client) GetUserGroupMembers(userGroup string, options ...GetUserGroup
 }
 
 // GetUserGroupMembersContext will retrieve the current list of users in a group with a custom context.
-// Slack API docs: https://api.slack.com/methods/usergroups.users.list
+// Slack API docs: https://docs.slack.dev/reference/methods/usergroups.users.list
 func (api *Client) GetUserGroupMembersContext(ctx context.Context, userGroup string, options ...GetUserGroupMembersOption) ([]string, error) {
 	params := GetUserGroupMembersParams{}
 

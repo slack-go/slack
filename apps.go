@@ -63,7 +63,7 @@ func (api *Client) UninstallApp(clientID, clientSecret string) error {
 }
 
 // UninstallAppContext uninstalls your app from a workspace with a custom context.
-// Slack API docs: https://api.slack.com/methods/apps.uninstall
+// Slack API docs: https://docs.slack.dev/reference/methods/apps.uninstall
 func (api *Client) UninstallAppContext(ctx context.Context, clientID, clientSecret string) error {
 	values := url.Values{
 		"token":         {api.token},

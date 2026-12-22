@@ -92,7 +92,7 @@ func (api *Client) CreateCanvas(title string, documentContent DocumentContent, o
 }
 
 // CreateCanvasContext creates a new canvas with a custom context.
-// Slack API docs: https://api.slack.com/methods/canvases.create
+// Slack API docs: https://docs.slack.dev/reference/methods/canvases.create
 func (api *Client) CreateCanvasContext(ctx context.Context, title string, documentContent DocumentContent, options ...CreateCanvasOption) (string, error) {
 	params := createCanvasParams{}
 	for _, opt := range options {
@@ -167,7 +167,7 @@ func (api *Client) DeleteCanvas(canvasID string) error {
 }
 
 // DeleteCanvasContext deletes an existing canvas with a custom context.
-// Slack API docs: https://api.slack.com/methods/canvases.delete
+// Slack API docs: https://docs.slack.dev/reference/methods/canvases.delete
 func (api *Client) DeleteCanvasContext(ctx context.Context, canvasID string) error {
 	values := url.Values{
 		"token":     {api.token},
@@ -193,7 +193,7 @@ func (api *Client) EditCanvas(params EditCanvasParams) error {
 }
 
 // EditCanvasContext edits an existing canvas with a custom context.
-// Slack API docs: https://api.slack.com/methods/canvases.edit
+// Slack API docs: https://docs.slack.dev/reference/methods/canvases.edit
 func (api *Client) EditCanvasContext(ctx context.Context, params EditCanvasParams) error {
 	values := url.Values{
 		"token":     {api.token},
@@ -225,7 +225,7 @@ func (api *Client) SetCanvasAccess(params SetCanvasAccessParams) error {
 }
 
 // SetCanvasAccessContext sets the access level to a canvas for specified entities with a custom context.
-// Slack API docs: https://api.slack.com/methods/canvases.access.set
+// Slack API docs: https://docs.slack.dev/reference/methods/canvases.access.set
 func (api *Client) SetCanvasAccessContext(ctx context.Context, params SetCanvasAccessParams) error {
 	values := url.Values{
 		"token":        {api.token},
@@ -266,7 +266,7 @@ func (api *Client) DeleteCanvasAccess(params DeleteCanvasAccessParams) error {
 }
 
 // DeleteCanvasAccessContext removes access to a canvas for specified entities with a custom context.
-// Slack API docs: https://api.slack.com/methods/canvases.access.delete
+// Slack API docs: https://docs.slack.dev/reference/methods/canvases.access.delete
 func (api *Client) DeleteCanvasAccessContext(ctx context.Context, params DeleteCanvasAccessParams) error {
 	values := url.Values{
 		"token":     {api.token},
@@ -306,7 +306,7 @@ func (api *Client) LookupCanvasSections(params LookupCanvasSectionsParams) ([]Ca
 }
 
 // LookupCanvasSectionsContext finds sections matching the provided criteria with a custom context.
-// Slack API docs: https://api.slack.com/methods/canvases.sections.lookup
+// Slack API docs: https://docs.slack.dev/reference/methods/canvases.sections.lookup
 func (api *Client) LookupCanvasSectionsContext(ctx context.Context, params LookupCanvasSectionsParams) ([]CanvasSection, error) {
 	values := url.Values{
 		"token":     {api.token},
