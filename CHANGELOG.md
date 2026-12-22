@@ -278,6 +278,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Slack no longer answers them with a `missing_charset` warning.
 - Check both `InputBlock` values and pointers for duplicate IDs in `OpenView` and
   `ValidateUniqueBlockID`. Skip nil input pointers without panicking.
+- Set `Event.Request` on Socket Mode `EventTypeErrorBadMessage` events when the envelope
+  decodes but its payload does not, such as an unmapped Events API type or a malformed
+  slash command. `Client.Ack` can now acknowledge these requests, so Slack stops
+  redelivering them.
 
 ## [0.36.0] - 2026-11-14
 
