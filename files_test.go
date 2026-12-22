@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/stretchr/testify/require"
@@ -186,6 +187,26 @@ func TestUploadToURLRequiresSource(t *testing.T) {
 
 	require.ErrorContains(t, err, "upload source")
 	require.Empty(t, client.requests)
+}
+
+func TestUploadToURLNonComparableReaderError(t *testing.T) {
+	// The HTTP/1.1 transport compares errors while writing the request body.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+	}))
+	defer server.Close()
+
+	api := New("test-token", OptionAPIURL(server.URL+"/"), OptionHTTPClient(server.Client()))
+	sourceErr := SlackErrorResponse{Err: "source failed", ErrorMessages: []string{"read failed"}}
+	err := api.UploadToURL(t.Context(), UploadToURLParameters{
+		UploadURL: server.URL + "/upload",
+		Filename:  "file.txt",
+		Reader:    iotest.ErrReader(sourceErr),
+	})
+
+	var got SlackErrorResponse
+	require.ErrorAs(t, err, &got)
+	require.Equal(t, sourceErr, got)
 }
 
 func TestGetFileSendsNoBody(t *testing.T) {

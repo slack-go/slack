@@ -416,6 +416,11 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 			err = wr.Close()
 		}
 		finished <- err
+		if err != nil {
+			// net/http compares request body errors. A reader can return
+			// a non-comparable value, so only pass a wrapper to the pipe.
+			err = fmt.Errorf("writing multipart body: %w", err)
+		}
 		_ = pipeWriter.CloseWithError(err)
 	}()
 
