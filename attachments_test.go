@@ -2,10 +2,9 @@ package slack
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 
-	"github.com/go-test/deep"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAttachment_UnmarshalMarshalJSON_WithBlocks(t *testing.T) {
@@ -68,9 +67,7 @@ func TestAttachment_UnmarshalMarshalJSON_WithBlocks(t *testing.T) {
 	if err = json.Unmarshal(actualAttachmentJson, &actual); err != nil {
 		t.Fatal(err)
 	}
-	if diff := deep.Equal(actual, expected); diff != nil {
-		t.Fatal("actual does not match expected\n", strings.Join(diff, "\n"))
-	}
+	require.Equal(t, expected, actual)
 }
 
 func TestAttachment_UnmarshalJSON_ForwardedMessage(t *testing.T) {
@@ -98,11 +95,9 @@ func TestAttachment_UnmarshalJSON_ForwardedMessage(t *testing.T) {
 	if len(attachment.Files) != 1 {
 		t.Fatalf("expected 1 file, got %d", len(attachment.Files))
 	}
-	if diff := deep.Equal(attachment.Files[0], File{
+	require.Equal(t, File{
 		ID:                 "F123",
 		Mimetype:           "image/png",
 		URLPrivateDownload: "https://files.slack.com/files-pri/T123-F123/download/a.png",
-	}); diff != nil {
-		t.Fatal("file does not match expected\n", strings.Join(diff, "\n"))
-	}
+	}, attachment.Files[0])
 }

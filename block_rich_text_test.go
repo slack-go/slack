@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/go-test/deep"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -165,9 +164,7 @@ func TestRichTextBlock_UnmarshalJSON(t *testing.T) {
 		if tc.err != nil {
 			t.Errorf("expected to raise an error %v", tc.err)
 		}
-		if diff := deep.Equal(actual, tc.expected); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.Equal(t, tc.expected, actual)
 	}
 }
 
@@ -231,9 +228,7 @@ func TestRichTextSection_UnmarshalJSON(t *testing.T) {
 		if tc.err != nil {
 			t.Errorf("expected to raise an error %s", tc.err)
 		}
-		if diff := deep.Equal(actual, tc.expected); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.Equal(t, tc.expected, actual)
 	}
 }
 
@@ -312,9 +307,7 @@ func TestRichTextList_UnmarshalJSON(t *testing.T) {
 		if tc.err != nil {
 			t.Errorf("expected to raise an error %s", tc.err)
 		}
-		if diff := deep.Equal(actual, tc.expected); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.Equal(t, tc.expected, actual)
 	}
 }
 
@@ -335,16 +328,12 @@ func TestRichTextQuote_Marshal(t *testing.T) {
 			},
 		}
 
-		if diff := deep.Equal(got, want); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.Equal(t, want, got)
 		b, err := json.Marshal(got)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if diff := deep.Equal(string(b), rawRSE); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.JSONEq(t, rawRSE, string(b))
 	})
 	t.Run("rich_text_quote", func(t *testing.T) {
 		const rawRTS = "{\"type\":\"rich_text_quote\",\"elements\":[{\"type\":\"text\",\"text\":\"Some text\"}]}"
@@ -359,16 +348,12 @@ func TestRichTextQuote_Marshal(t *testing.T) {
 				&RichTextSectionTextElement{Type: RTSEText, Text: "Some text"},
 			},
 		}
-		if diff := deep.Equal(got, want); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.Equal(t, want, got)
 		b, err := json.Marshal(got)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if diff := deep.Equal(string(b), rawRTS); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.JSONEq(t, rawRTS, string(b))
 	})
 	t.Run("rich_text_preformatted", func(t *testing.T) {
 		const rawRTP = "{\"type\":\"rich_text_preformatted\",\"elements\":[{\"type\":\"text\",\"text\":\"Some other text\"}],\"border\":2}"
@@ -381,16 +366,12 @@ func TestRichTextQuote_Marshal(t *testing.T) {
 		if err := json.Unmarshal([]byte(rawRTP), &got); err != nil {
 			t.Fatal(err)
 		}
-		if diff := deep.Equal(got, want); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.Equal(t, want, got)
 		b, err := json.Marshal(got)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if diff := deep.Equal(string(b), rawRTP); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.JSONEq(t, rawRTP, string(b))
 	})
 }
 
