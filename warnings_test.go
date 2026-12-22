@@ -32,6 +32,7 @@ func TestWarn(t *testing.T) {
 		if got == nil {
 			t.Fatal("expected warning, got nil")
 		}
+		require.Empty(t, got.Codes)
 		if len(got.Warnings) != 1 || got.Warnings[0] != "superfluous_charset" {
 			t.Fatalf("expected warnings [superfluous_charset], got %v", got.Warnings)
 		}
