@@ -56,7 +56,7 @@ type HuddleParticipantEvent struct {
 // HuddleRecording contains recording status for a huddle.
 type HuddleRecording struct {
 	CanRecordSummary string `json:"can_record_summary,omitempty"`
-	NoteTaking       bool   `json:"note_taking,omitempty"`
+	NoteTaking       bool   `json:"notetaking,omitempty"`
 	Summary          bool   `json:"summary,omitempty"`
 	SummaryStatus    string `json:"summary_status,omitempty"`
 	Transcript       bool   `json:"transcript,omitempty"`
