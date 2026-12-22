@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -179,5 +180,53 @@ func TestSetAppIconErrors(t *testing.T) {
 			File: strings.NewReader("not an image"),
 		})
 		assert.EqualError(t, err, "error_bad_format")
+	})
+}
+
+func TestSetAppIconReaderErrorWithEmptyResponse(t *testing.T) {
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		_, _ = io.Copy(io.Discard, req.Body)
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})
+	api := New("client-token", OptionHTTPClient(client))
+	err := api.SetAppIcon("caller-token", "A123", SetAppIconParameters{
+		File: iotest.ErrReader(io.ErrUnexpectedEOF),
+	})
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+}
+
+func TestSetAppIconEarlyResponse(t *testing.T) {
+	upload := func(body string, options ...Option) error {
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			defer req.Body.Close()
+			// Respond after one byte of framing, before any icon data is sent.
+			if _, err := io.CopyN(io.Discard, req.Body, 1); err != nil {
+				return nil, err
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+		})
+		api := New("client-token", append(options, OptionHTTPClient(client))...)
+		return api.SetAppIcon("caller-token", "A123", SetAppIconParameters{File: strings.NewReader("icon")})
+	}
+
+	t.Run("Slack error", func(t *testing.T) {
+		var warnings []string
+		err := upload(`{
+			"ok":false, "error":"missing_scope", "needed":"apps:write", "provided":"apps:read",
+			"warning":"missing_charset"
+		}`, OptionOnWarning(func(_ string, _ any, w *Warning) {
+			warnings = append(warnings, w.Codes...)
+		}))
+		assert.Equal(t, []string{"missing_charset"}, warnings)
+		var slackErr SlackErrorResponse
+		require.ErrorAs(t, err, &slackErr)
+		assert.Equal(t, "missing_scope", slackErr.Err)
+		assert.Equal(t, "apps:write", slackErr.Needed)
+		assert.Equal(t, "apps:read", slackErr.Provided)
+	})
+
+	t.Run("incomplete success", func(t *testing.T) {
+		require.Error(t, upload(`{"ok":true}`))
 	})
 }

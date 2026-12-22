@@ -407,11 +407,11 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 
 	// A response can arrive while the source is still blocked in Read.
 	// Report the copy separately so we only wait for writes we can unblock.
-	copied := make(chan error, 1)
+	copied := make(chan struct{})
 	finished := make(chan error, 1)
 	go func() {
 		err := writeMultipartFile(wr, values, fieldname, name, r)
-		copied <- err
+		close(copied)
 		if err == nil {
 			err = wr.Close()
 		}
@@ -442,22 +442,27 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 		return resp.Header, err
 	}
 
+	var uploadErr error
 	select {
-	case err := <-copied:
-		if err != nil {
-			return resp.Header, err
-		}
+	case <-copied:
+		// Closing the reader releases a pending write of the multipart boundary.
+		// A fully consumed boundary still reports success.
+		_ = pipeReader.Close()
+		uploadErr = <-finished
 	default:
-		return resp.Header, errors.New("upload response arrived before the file was fully read")
+		uploadErr = errors.New("upload response arrived before the file was fully read")
 	}
 
-	// Closing the reader releases a pending write of the multipart boundary.
-	// A fully consumed boundary still reports success.
-	_ = pipeReader.Close()
-	if err := <-finished; err != nil {
-		return resp.Header, err
+	parseErr := newJSONParser(intf)(resp)
+	if uploadErr == nil {
+		return resp.Header, parseErr
 	}
-	return resp.Header, newJSONParser(intf)(resp)
+	// Slack can reject a request with HTTP 200 before reading the file.
+	// Let the caller report that API error and any warnings as usual.
+	if response, ok := intf.(interface{ Err() error }); ok && parseErr == nil && response.Err() != nil {
+		return resp.Header, nil
+	}
+	return resp.Header, uploadErr
 }
 
 func writeMultipartFile(w *multipart.Writer, values url.Values, fieldname, name string, r io.Reader) error {
