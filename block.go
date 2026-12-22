@@ -30,6 +30,7 @@ const (
 	MBTContainer         MessageBlockType = "container"
 	MBTLayout            MessageBlockType = "layout"
 	MBTCondition         MessageBlockType = "condition"
+	MBTQuestion          MessageBlockType = "question"
 )
 
 // Block defines an interface all block types should implement
