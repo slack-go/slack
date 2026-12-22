@@ -234,6 +234,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `conversations.create`, `conversations.info`, and `conversations.leave`.
 - Deliver warnings and response headers for chat Web API calls, multipart Web API
   uploads, and Audit Logs.
+- Fix a data race when reusing a `MsgOptionUnfurlByID` option with nil unfurls
+  across goroutines.
 - Preserve channel setup eligibility, record channel name settings, per-agent statuses,
   and processing expiry in conversation responses. Unfurled messages in attachment
   `message_blocks` can also carry an agent session. These fields follow the
