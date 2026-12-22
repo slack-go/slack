@@ -191,6 +191,14 @@ func TestValidateTextBlockObject(t *testing.T) {
 			expected: nil,
 		},
 		{
+			input:    TextBlockObject{Type: PlainTextType, Text: "testText", Verbatim: true},
+			expected: errors.New("verbatim cannot be set for plain_text type"),
+		},
+		{
+			input:    TextBlockObject{Type: MarkdownType, Text: "testText", Verbatim: true},
+			expected: nil,
+		},
+		{
 			input: TextBlockObject{
 				Type:     "invalid",
 				Text:     "testText",

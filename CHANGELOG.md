@@ -216,6 +216,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `EditCanvas` no longer sends an empty `document_content` for changes that leave
   `DocumentContent` unset, so `delete` changes are no longer rejected with
   `invalid_arguments`.
+- Reject `verbatim: true` on `plain_text` in `TextBlockObject.Validate`.
+  [Slack supports verbatim only for mrkdwn](https://docs.slack.dev/reference/block-kit/composition-objects/text-object/).
 - Preserve the top-level `app_id` in `Msg.AppID` when reading messages, including those
   without a bot profile. Slack’s method reference omits this field. See the
   [Node SDK conversation history response](https://github.com/slackapi/node-slack-sdk/blob/ae5d557fac38151aef9381080ed7c32c8cf1c219/packages/web-api/src/types/response/ConversationsHistoryResponse.ts#L27-L35).
