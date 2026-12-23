@@ -225,8 +225,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Return an error from `UploadToURL` when no upload source is provided or HTTP 200
   arrives before the transport reads the final multipart boundary. In both cases,
   `UploadFile` skips completion.
-  Multipart Web API methods preserve Slack's error details and warnings when Slack
-  rejects an upload early.
+  Multipart Web API methods stop incomplete uploads before reading the response
+  body and preserve Slack's error details and warnings.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.

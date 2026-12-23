@@ -437,11 +437,8 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	}
 	defer resp.Body.Close()
 
-	err = checkStatusCode(resp, d)
-	if err != nil {
-		return resp.Header, err
-	}
-
+	// Stop the upload before decoding or logging the response. The server
+	// may wait for the request to end before sending the response body.
 	var uploadErr error
 	select {
 	case <-copied:
@@ -450,9 +447,13 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 		_ = pipeWriter.Close()
 		uploadErr = <-finished
 	default:
+		_ = pipeWriter.Close()
 		uploadErr = errors.New("upload response arrived before the file was fully read")
 	}
 
+	if err := checkStatusCode(resp, d); err != nil {
+		return resp.Header, err
+	}
 	parseErr := newJSONParser(intf)(resp)
 	if uploadErr == nil {
 		return resp.Header, parseErr

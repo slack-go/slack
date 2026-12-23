@@ -3,6 +3,7 @@ package slack
 import (
 	"context"
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -222,6 +223,38 @@ func TestSetAppIconResponseBeforeRequestEOF(t *testing.T) {
 		assert.Equal(t, "missing_scope", slackErr.Err)
 		assert.Equal(t, "apps:write", slackErr.Needed)
 		assert.Equal(t, "apps:read", slackErr.Provided)
+	})
+}
+
+func TestSetAppIconStopsUploadBeforeReadingResponse(t *testing.T) {
+	upload := func(t *testing.T, status int) error {
+		t.Helper()
+		var extra strings.Builder
+		reply := strings.NewReader(`{"ok":true}`)
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			t.Cleanup(func() { req.Body.Close() })
+			if _, err := io.CopyN(io.Discard, req.Body, 1); err != nil {
+				return nil, err
+			}
+			// After flushing headers, the server waits for the request to end
+			// before sending its response. The next request read must be EOF.
+			response := io.MultiReader(io.TeeReader(req.Body, &extra), reply)
+			return &http.Response{StatusCode: status, Body: io.NopCloser(response)}, nil
+		})
+		api := New("client-token", OptionHTTPClient(client), OptionDebug(true), OptionLog(log.New(io.Discard, "", 0)))
+		err := api.SetAppIcon("caller-token", "A123", SetAppIconParameters{File: strings.NewReader("icon")})
+		assert.Zero(t, extra.Len(), "upload continued while reading the response")
+		assert.Zero(t, reply.Len(), "response body was not read")
+		return err
+	}
+
+	t.Run("success", func(t *testing.T) {
+		require.ErrorContains(t, upload(t, http.StatusOK), "upload response arrived before the file was fully read")
+	})
+	t.Run("debug logging on HTTP error", func(t *testing.T) {
+		var statusErr StatusCodeError
+		require.ErrorAs(t, upload(t, http.StatusBadRequest), &statusErr)
+		assert.Equal(t, http.StatusBadRequest, statusErr.Code)
 	})
 }
 
