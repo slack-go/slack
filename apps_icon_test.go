@@ -246,30 +246,36 @@ func TestSetAppIconResponseBeforeRequestEOF(t *testing.T) {
 	})
 }
 
-func TestSetAppIconStopsUploadBeforeReadingResponse(t *testing.T) {
+func TestSetAppIconKeepsUploadingWhileReadingResponse(t *testing.T) {
 	upload := func(t *testing.T, status int) error {
 		t.Helper()
-		var extra strings.Builder
-		reply := strings.NewReader(`{"ok":true}`)
+		var rest strings.Builder
 		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
 			t.Cleanup(func() { req.Body.Close() })
 			if _, err := io.CopyN(io.Discard, req.Body, 1); err != nil {
 				return nil, err
 			}
-			// After flushing headers, the server waits for the request to end
-			// before sending its response. The next request read must be EOF.
-			response := io.MultiReader(io.TeeReader(req.Body, &extra), reply)
-			return &http.Response{StatusCode: status, Body: io.NopCloser(response)}, nil
+			// After flushing headers, the server reads the rest of the request
+			// before sending its response.
+			pr, pw := io.Pipe()
+			go func() {
+				if _, err := io.Copy(&rest, req.Body); err != nil {
+					_ = pw.CloseWithError(err)
+					return
+				}
+				_, _ = io.WriteString(pw, `{"ok":true}`)
+				_ = pw.Close()
+			}()
+			return &http.Response{StatusCode: status, Body: pr}, nil
 		})
 		api := New("client-token", OptionHTTPClient(client), OptionDebug(true), OptionLog(log.New(io.Discard, "", 0)))
 		err := api.SetAppIcon("caller-token", "A123", SetAppIconParameters{File: strings.NewReader("icon")})
-		assert.Zero(t, extra.Len(), "upload continued while reading the response")
-		assert.Zero(t, reply.Len(), "response body was not read")
+		assert.Contains(t, rest.String(), "\r\n\r\nicon\r\n--")
 		return err
 	}
 
 	t.Run("success", func(t *testing.T) {
-		require.ErrorContains(t, upload(t, http.StatusOK), "upload response arrived before the file was fully read")
+		require.NoError(t, upload(t, http.StatusOK))
 	})
 	t.Run("debug logging on HTTP error", func(t *testing.T) {
 		var statusErr StatusCodeError
@@ -309,6 +315,7 @@ func TestSetAppIconEarlyResponse(t *testing.T) {
 	})
 
 	t.Run("incomplete success", func(t *testing.T) {
-		require.Error(t, upload(`{"ok":true}`))
+		var incomplete *IncompleteUploadError
+		require.ErrorAs(t, upload(`{"ok":true}`), &incomplete)
 	})
 }

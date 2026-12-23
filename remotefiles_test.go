@@ -349,3 +349,32 @@ func TestUpdateRemoteFileWithPreviewImageReader(t *testing.T) {
 		t.Errorf("Unexpected error: %s", err)
 	}
 }
+
+func TestRemoteFileReturnedWithIncompletePreview(t *testing.T) {
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		if _, err := io.CopyN(io.Discard, req.Body, 1); err != nil {
+			return nil, err
+		}
+		body := strings.NewReader(`{"ok":true,"file":{"id":"F1"}}`)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	params := RemoteFileParameters{
+		ExternalID:         "external",
+		ExternalURL:        "https://example.com/file",
+		Title:              "title",
+		PreviewImageReader: strings.NewReader("preview"),
+	}
+	check := func(file *RemoteFile, err error) {
+		t.Helper()
+		if _, ok := errors.AsType[*IncompleteUploadError](err); !ok {
+			t.Fatalf("got %v, want IncompleteUploadError", err)
+		}
+		if file == nil || file.ID != "F1" {
+			t.Fatalf("got file %+v, want F1", file)
+		}
+	}
+	check(api.AddRemoteFile(params))
+	check(api.UpdateRemoteFile("F1", params))
+}

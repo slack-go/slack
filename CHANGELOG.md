@@ -225,8 +225,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Return an error from `UploadToURL` when no upload source is provided or HTTP 200
   arrives before the transport reads the final multipart boundary. In both cases,
   `UploadFile` skips completion.
-  Multipart Web API methods stop incomplete uploads before reading the response
-  body and preserve Slack's error details and warnings. If cancellation or a
+  Multipart Web API methods keep uploading while they read the response, then
+  abort an incomplete upload and preserve Slack's error details and warnings.
+  If Slack accepts the call without the whole file, they return the new
+  `IncompleteUploadError`; `AddRemoteFile` and `UpdateRemoteFile` return the
+  remote file with it. If cancellation or a
   deadline interrupts that read, `errors.Is` still matches the context error.
   If the HTTP client reports only a multipart reader error, callers receive
   the original error even when wrapped by `errors.Join`. If the client joins

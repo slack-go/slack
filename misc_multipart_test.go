@@ -4,9 +4,11 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -122,4 +124,77 @@ func TestMultipartUploadReaderError(t *testing.T) {
 			t.Fatalf("got %v, want the source reader error %v", err, readErr)
 		}
 	})
+}
+
+// Real transports must finish an upload after early headers, and abort one that
+// the server answered without reading.
+func TestMultipartUploadEarlyHeaders(t *testing.T) {
+	for _, http2 := range []bool{false, true} {
+		t.Run(fmt.Sprintf("http2=%t", http2), func(t *testing.T) {
+			contents := strings.Repeat("x", 4<<20)
+			requestErr := make(chan error, 1)
+			respondFirst := false
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				rc := http.NewResponseController(w)
+				_ = rc.EnableFullDuplex() // HTTP/2 is always full duplex.
+				if respondFirst {
+					_, _ = io.WriteString(w, `{"ok":true}`)
+				}
+				if err := rc.Flush(); err != nil {
+					t.Error(err)
+				}
+				n, err := io.Copy(io.Discard, r.Body)
+				if err == nil && n < int64(len(contents)) {
+					err = fmt.Errorf("request ended cleanly after %d bytes", n)
+					t.Error(err)
+				}
+				requestErr <- err
+				if !respondFirst {
+					_, _ = io.WriteString(w, `{"ok":true}`)
+				}
+			}))
+			server.EnableHTTP2 = http2
+			server.StartTLS()
+			defer server.Close()
+
+			upload := func(r io.Reader, intf any) error {
+				_, err := postWithMultipartResponse(t.Context(), server.Client(), server.URL,
+					"file.txt", "file", "test-token", nil, r, intf, discard{})
+				return err
+			}
+
+			for _, intf := range []any{nil, &SlackResponse{}} {
+				if err := upload(strings.NewReader(contents), intf); err != nil {
+					t.Fatalf("complete upload with response %T: %v", intf, err)
+				}
+				if err := <-requestErr; err != nil {
+					t.Fatalf("server read: %v", err)
+				}
+			}
+
+			respondFirst = true
+			source, writer := io.Pipe() // blocks, so the file can never complete
+			defer writer.Close()
+			var incomplete *IncompleteUploadError
+			if err := upload(source, &SlackResponse{}); !errors.As(err, &incomplete) {
+				t.Fatalf("got %v, want IncompleteUploadError", err)
+			}
+			if err := <-requestErr; err == nil {
+				t.Fatal("server saw a truncated upload as a complete request")
+			}
+		})
+	}
+}
+
+func TestMultipartUploadStopIsNotEOF(t *testing.T) {
+	source, writer := io.Pipe()
+	defer writer.Close()
+	upload, _ := startMultipartUpload(nil, "file", "file.txt", source)
+	defer upload.Close()
+	if err := upload.stop(); !errors.Is(err, errUploadStopped) {
+		t.Fatalf("got %v, want an incomplete upload", err)
+	}
+	if _, err := io.Copy(io.Discard, upload); !errors.Is(err, errUploadStopped) {
+		t.Fatalf("got %v, want the request body to fail", err)
+	}
 }
