@@ -229,8 +229,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   body and preserve Slack's error details and warnings. If cancellation or a
   deadline interrupts that read, `errors.Is` still matches the context error.
   If the HTTP client reports only a multipart reader error, callers receive
-  the original error. If the client joins it with a transport failure, callers
-  can inspect both with `errors.Is`.
+  the original error even when wrapped by `errors.Join`. If the client joins
+  it with a transport failure, callers can inspect both with `errors.Is`.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.

@@ -406,6 +406,25 @@ type multipartWriteError struct{ err error }
 func (e *multipartWriteError) Error() string { return "writing multipart body: " + e.err.Error() }
 func (e *multipartWriteError) Unwrap() error { return e.err }
 
+func multipartRequestError(err error) error {
+	for cause := err; cause != nil; {
+		//nolint:errorlint // errors.As would also match a reader error joined with a transport failure.
+		switch e := cause.(type) {
+		case *multipartWriteError:
+			return e.err
+		case interface{ Unwrap() []error }:
+			causes := e.Unwrap()
+			if len(causes) != 1 {
+				return err
+			}
+			cause = causes[0]
+		default:
+			cause = errors.Unwrap(cause)
+		}
+	}
+	return err
+}
+
 func postWithMultipartResponse(ctx context.Context, client httpClient, path, name, fieldname, token string, values url.Values, r io.Reader, intf any, d Debug) (http.Header, error) {
 	pipeReader, pipeWriter := io.Pipe()
 	// Unblock multipart writes if the request returns before consuming the body.
@@ -437,13 +456,7 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	resp, err := client.Do(req)
 	if err != nil {
-		for cause := err; cause != nil; cause = errors.Unwrap(cause) {
-			//nolint:errorlint // errors.As would also match a reader error joined with a transport failure.
-			if writeErr, ok := cause.(*multipartWriteError); ok {
-				return nil, writeErr.err
-			}
-		}
-		return nil, err
+		return nil, multipartRequestError(err)
 	}
 	defer resp.Body.Close()
 

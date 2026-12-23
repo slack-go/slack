@@ -229,19 +229,27 @@ func TestUploadToURLPreservesTransportError(t *testing.T) {
 }
 
 func TestUploadToURLPreservesJoinedErrors(t *testing.T) {
-	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
-		defer req.Body.Close()
-		_, readErr := io.Copy(io.Discard, req.Body)
-		return nil, errors.Join(context.DeadlineExceeded, readErr)
+	upload := func(transportErr error) error {
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			_, readErr := io.Copy(io.Discard, req.Body)
+			return nil, errors.Join(transportErr, readErr, req.Body.Close())
+		})
+		api := New("test-token", OptionHTTPClient(client))
+		return api.UploadToURL(t.Context(), UploadToURLParameters{
+			UploadURL: "https://files.slack.com/upload",
+			Filename:  "file.txt",
+			Reader:    iotest.ErrReader(io.ErrUnexpectedEOF),
+		})
+	}
+
+	t.Run("reader only", func(t *testing.T) {
+		require.Same(t, io.ErrUnexpectedEOF, upload(nil))
 	})
-	api := New("test-token", OptionHTTPClient(client))
-	err := api.UploadToURL(t.Context(), UploadToURLParameters{
-		UploadURL: "https://files.slack.com/upload",
-		Filename:  "file.txt",
-		Reader:    iotest.ErrReader(io.ErrUnexpectedEOF),
+	t.Run("reader and transport", func(t *testing.T) {
+		err := upload(context.DeadlineExceeded)
+		require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
 	})
-	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
-	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
 
 func TestUploadToURLNonComparableReaderError(t *testing.T) {
