@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -225,6 +226,22 @@ func TestUploadToURLPreservesTransportError(t *testing.T) {
 		Reader:    iotest.ErrReader(io.ErrUnexpectedEOF),
 	})
 	require.Same(t, transportErr, err)
+}
+
+func TestUploadToURLPreservesJoinedErrors(t *testing.T) {
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		_, readErr := io.Copy(io.Discard, req.Body)
+		return nil, errors.Join(context.DeadlineExceeded, readErr)
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	err := api.UploadToURL(t.Context(), UploadToURLParameters{
+		UploadURL: "https://files.slack.com/upload",
+		Filename:  "file.txt",
+		Reader:    iotest.ErrReader(io.ErrUnexpectedEOF),
+	})
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
 
 func TestUploadToURLNonComparableReaderError(t *testing.T) {

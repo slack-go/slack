@@ -437,8 +437,11 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	resp, err := client.Do(req)
 	if err != nil {
-		if writeErr, ok := errors.AsType[*multipartWriteError](err); ok {
-			return nil, writeErr.err
+		for cause := err; cause != nil; cause = errors.Unwrap(cause) {
+			//nolint:errorlint // errors.As would also match a reader error joined with a transport failure.
+			if writeErr, ok := cause.(*multipartWriteError); ok {
+				return nil, writeErr.err
+			}
 		}
 		return nil, err
 	}
