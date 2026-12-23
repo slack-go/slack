@@ -1,5 +1,7 @@
 package slack
 
+import "encoding/json"
+
 // https://api.slack.com/reference/messaging/block-elements
 
 const (
@@ -137,11 +139,21 @@ type BlockElements struct {
 type UnknownBlockElement struct {
 	Type     MessageElementType `json:"type"`
 	Elements BlockElements
+	raw      json.RawMessage
 }
 
 // ElementType returns the type of the Element
 func (s UnknownBlockElement) ElementType() MessageElementType {
 	return s.Type
+}
+
+// MarshalJSON returns the original raw JSON if available, preserving all fields.
+func (s UnknownBlockElement) MarshalJSON() ([]byte, error) {
+	if s.raw != nil {
+		return s.raw, nil
+	}
+	type alias UnknownBlockElement
+	return json.Marshal(alias(s))
 }
 
 // ImageBlockElement An element to insert an image - this element can be used
