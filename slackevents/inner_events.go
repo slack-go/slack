@@ -1235,19 +1235,19 @@ type InviteRequestedEvent struct {
 	} `json:"invite_request"`
 }
 
+// StarAddedEvent A member starred an item or saved it for later - https://docs.slack.dev/reference/events/star_added
 type StarAddedEvent struct {
-	Type string `json:"type"`
-	User string `json:"user"`
-	Item struct {
-	} `json:"item"`
+	Type    string `json:"type"`
+	User    string `json:"user"`
+	Item    Item   `json:"item"`
 	EventTS string `json:"event_ts"`
 }
 
+// StarRemovedEvent A member removed the star from an item or removed it from later - https://docs.slack.dev/reference/events/star_removed
 type StarRemovedEvent struct {
-	Type string `json:"type"`
-	User string `json:"user"`
-	Item struct {
-	} `json:"item"`
+	Type    string `json:"type"`
+	User    string `json:"user"`
+	Item    Item   `json:"item"`
 	EventTS string `json:"event_ts"`
 }
 
