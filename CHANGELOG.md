@@ -229,8 +229,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   abort an incomplete upload and preserve Slack's error details and warnings.
   If Slack accepts the call without the whole file, they return the new
   `IncompleteUploadError`; `AddRemoteFile` and `UpdateRemoteFile` return the
-  remote file with it. If cancellation or a
-  deadline interrupts that read, `errors.Is` still matches the context error.
+  remote file with it. If reading or decoding
+  the response also fails, callers can inspect both errors with `errors.Is`.
   If the HTTP client reports only a multipart reader error, callers receive
   the original error even when wrapped by `errors.Join`. If the client joins
   it with a transport failure, callers can inspect both with `errors.Is`.

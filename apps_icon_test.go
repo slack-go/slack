@@ -2,12 +2,14 @@ package slack
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 	"testing/iotest"
 
@@ -198,8 +200,10 @@ func TestSetAppIconReaderErrorWithEmptyResponse(t *testing.T) {
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 }
 
-func TestSetAppIconEarlyResponseContextError(t *testing.T) {
-	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
+func TestSetAppIconEarlyResponseReadError(t *testing.T) {
+	// net/http reports the cause passed to a context.CancelCauseFunc.
+	customCause := errors.New("shutting down")
+	for _, cause := range []error{context.Canceled, context.DeadlineExceeded, customCause, syscall.ECONNRESET} {
 		t.Run(cause.Error(), func(t *testing.T) {
 			client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
 				t.Cleanup(func() { req.Body.Close() })

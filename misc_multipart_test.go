@@ -101,7 +101,7 @@ func TestMultipartUploadPartialBoundary(t *testing.T) {
 
 		_, err := postWithMultipartResponse(t.Context(), client, "https://example.test/upload",
 			"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
-		if !errors.Is(err, io.ErrClosedPipe) {
+		if !errors.Is(err, errUploadStopped) {
 			t.Fatalf("got %v, want an interrupted boundary write", err)
 		}
 	})
@@ -198,3 +198,90 @@ func TestMultipartUploadStopIsNotEOF(t *testing.T) {
 		t.Fatalf("got %v, want the request body to fail", err)
 	}
 }
+
+func TestMultipartUploadUnfinishedResponse(t *testing.T) {
+	// Closing a gzip response can wait for a blocked read.
+	for _, encoding := range []string{"identity", "gzip"} {
+		t.Run(encoding, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				conn, serverConn := net.Pipe()
+				defer serverConn.Close()
+				transport := &http.Transport{
+					DialContext: func(context.Context, string, string) (net.Conn, error) { return conn, nil },
+				}
+				defer transport.CloseIdleConnections()
+				go func() {
+					req, err := http.ReadRequest(bufio.NewReader(serverConn))
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					if _, err := io.Copy(io.Discard, req.Body); err != nil {
+						t.Error(err)
+					}
+					// Confirm the upload, but never end the response.
+					fmt.Fprintf(serverConn, "HTTP/1.1 200 OK\r\nContent-Encoding: %s\r\nTransfer-Encoding: chunked\r\n\r\n", encoding)
+				}()
+
+				_, err := postWithMultipartResponse(t.Context(), &http.Client{Transport: transport}, "http://example.test/upload",
+					"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
+				if err != nil {
+					t.Fatal(err)
+				}
+			})
+		})
+	}
+}
+
+func TestMultipartUploadBodyClosedByTransport(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			// Let the writer block, then finish failing before the upload is stopped.
+			synctest.Wait()
+			_ = req.Body.Close()
+			synctest.Wait()
+			return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+		})
+
+		_, err := postWithMultipartResponse(t.Context(), client, "https://example.test/upload",
+			"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
+		if !errors.Is(err, errUploadStopped) {
+			t.Fatalf("got %v, want %v", err, errUploadStopped)
+		}
+	})
+}
+
+func TestMultipartUploadReaderErrorAfterEarlyHeaders(t *testing.T) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Error(err)
+		}
+		_, _ = io.Copy(io.Discard, r.Body)
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+
+	// The reader can fail with the same error that a closed pipe returns.
+	for _, readErr := range []error{errors.New("file read failed"), io.ErrClosedPipe} {
+		headers := make(chan struct{})
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			defer close(headers)
+			return server.Client().Do(req)
+		})
+		source := readerFunc(func([]byte) (int, error) {
+			<-headers
+			return 0, readErr
+		})
+		// The transport reports the reader error again when the response is read.
+		_, err := postWithMultipartResponse(t.Context(), client, server.URL,
+			"file.txt", "file", "test-token", nil, source, nil, discard{})
+		if err != readErr { //nolint:errorlint // The original error must be returned unwrapped.
+			t.Fatalf("got %v, want %v", err, readErr)
+		}
+	}
+}
+
+type readerFunc func([]byte) (int, error)
+
+func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
