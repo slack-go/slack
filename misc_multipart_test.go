@@ -1,6 +1,7 @@
 package slack
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -59,6 +60,49 @@ type multipartTestClient func(*http.Request) (*http.Response, error)
 
 func (f multipartTestClient) Do(req *http.Request) (*http.Response, error) {
 	return f(req)
+}
+
+func TestMultipartUploadEOFOnReturn(t *testing.T) {
+	var body io.ReadCloser
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		body = req.Body
+		t.Cleanup(func() { body.Close() })
+		if err := req.ParseMultipartForm(1024); err != nil {
+			return nil, err
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+	})
+
+	_, err := postWithMultipartResponse(t.Context(), client, "https://example.test/upload",
+		"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := body.Read(make([]byte, 1)); err != io.EOF {
+		t.Fatalf("last request read returned %v, want EOF", err)
+	}
+}
+
+func TestMultipartUploadPartialBoundary(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			t.Cleanup(func() { req.Body.Close() })
+			// Stop at the CRLF that starts the final boundary, without reading ahead.
+			scanner := bufio.NewScanner(iotest.OneByteReader(req.Body))
+			for scanner.Scan() {
+				if scanner.Text() == "contents" {
+					return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+				}
+			}
+			return nil, io.ErrUnexpectedEOF
+		})
+
+		_, err := postWithMultipartResponse(t.Context(), client, "https://example.test/upload",
+			"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
+		if !errors.Is(err, io.ErrClosedPipe) {
+			t.Fatalf("got %v, want an interrupted boundary write", err)
+		}
+	})
 }
 
 func TestMultipartUploadReaderError(t *testing.T) {

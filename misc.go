@@ -402,7 +402,7 @@ func postLocalWithMultipartResponse(ctx context.Context, client httpClient, meth
 func postWithMultipartResponse(ctx context.Context, client httpClient, path, name, fieldname, token string, values url.Values, r io.Reader, intf any, d Debug) (http.Header, error) {
 	pipeReader, pipeWriter := io.Pipe()
 	// Unblock multipart writes if the request returns before consuming the body.
-	defer pipeReader.Close()
+	defer pipeWriter.Close()
 	wr := multipart.NewWriter(pipeWriter)
 
 	// A response can arrive while the source is still blocked in Read.
@@ -445,9 +445,9 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	var uploadErr error
 	select {
 	case <-copied:
-		// Closing the reader releases a pending write of the multipart boundary.
-		// A fully consumed boundary still reports success.
-		_ = pipeReader.Close()
+		// Interrupt a pending boundary write. If the transport already read
+		// the boundary, closing the reader would turn its EOF into ErrClosedPipe.
+		_ = pipeWriter.Close()
 		uploadErr = <-finished
 	default:
 		uploadErr = errors.New("upload response arrived before the file was fully read")

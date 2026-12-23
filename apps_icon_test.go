@@ -196,6 +196,35 @@ func TestSetAppIconReaderErrorWithEmptyResponse(t *testing.T) {
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 }
 
+func TestSetAppIconResponseBeforeRequestEOF(t *testing.T) {
+	upload := func(body string) error {
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			t.Cleanup(func() { req.Body.Close() })
+			if err := req.ParseMultipartForm(1024); err != nil {
+				return nil, err
+			}
+			// Return headers after the final boundary, but make the response
+			// body wait for the transport's last read of the request.
+			response := io.MultiReader(req.Body, strings.NewReader(body))
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(response)}, nil
+		})
+		api := New("client-token", OptionHTTPClient(client))
+		return api.SetAppIcon("caller-token", "A123", SetAppIconParameters{File: strings.NewReader("icon")})
+	}
+
+	t.Run("success", func(t *testing.T) {
+		require.NoError(t, upload(`{"ok":true}`))
+	})
+	t.Run("Slack error", func(t *testing.T) {
+		err := upload(`{"ok":false,"error":"missing_scope","needed":"apps:write","provided":"apps:read"}`)
+		var slackErr SlackErrorResponse
+		require.ErrorAs(t, err, &slackErr)
+		assert.Equal(t, "missing_scope", slackErr.Err)
+		assert.Equal(t, "apps:write", slackErr.Needed)
+		assert.Equal(t, "apps:read", slackErr.Provided)
+	})
+}
+
 func TestSetAppIconEarlyResponse(t *testing.T) {
 	upload := func(body string, options ...Option) error {
 		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {

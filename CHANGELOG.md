@@ -222,8 +222,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clear them, and a failed decode leaves them unchanged. Decoding no longer writes into
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
 - Accept value forms of supported block elements in `NewAccessory`.
-- Return an error from `UploadToURL` when no upload source is provided. An early HTTP 200
-  now returns an error if the multipart upload is incomplete, so `UploadFile` skips completion.
+- Return an error from `UploadToURL` when no upload source is provided or HTTP 200
+  arrives before the transport reads the final multipart boundary. In both cases,
+  `UploadFile` skips completion.
   Multipart Web API methods preserve Slack's error details and warnings when Slack
   rejects an upload early.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
