@@ -3,6 +3,7 @@ package slack
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"testing"
 
@@ -934,6 +935,57 @@ func TestPublishViewContextRequest_HashOmittedWhenNil(t *testing.T) {
 			if tt.wantHashKey {
 				assert.Equal(t, tt.wantHashVal, decoded["hash"])
 			}
+		})
+	}
+}
+
+func TestSlack_View_RejectsDuplicateBlockIDs(t *testing.T) {
+	var requests int
+	mux := http.NewServeMux()
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"ok": true, "view": {}}`))
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	api := New("testing-token", OptionAPIURL(server.URL+"/"))
+
+	duplicate := Blocks{BlockSet: []Block{
+		&InputBlock{BlockID: "example"},
+		InputBlock{BlockID: "example"},
+	}}
+	distinct := Blocks{BlockSet: []Block{
+		&InputBlock{BlockID: "example"},
+		&InputBlock{BlockID: "other"},
+	}}
+
+	for _, tt := range []struct {
+		name string
+		call func(Blocks) (*ViewResponse, error)
+	}{
+		{"push", func(b Blocks) (*ViewResponse, error) {
+			return api.PushView("dummy_trigger_id", ModalViewRequest{Blocks: b})
+		}},
+		{"update", func(b Blocks) (*ViewResponse, error) {
+			return api.UpdateView(ModalViewRequest{Blocks: b}, "", "dummy_hash", "dummy_view_id")
+		}},
+		{"publish", func(b Blocks) (*ViewResponse, error) {
+			return api.PublishView("dummy_user_id", HomeTabViewRequest{Blocks: b}, "")
+		}},
+	} {
+		t.Run(tt.name+" rejects duplicate block IDs", func(t *testing.T) {
+			before := requests
+			resp, err := tt.call(duplicate)
+			assert.Nil(t, resp)
+			assert.Equal(t, ErrBlockIDNotUnique, err)
+			assert.Equal(t, before, requests, "no request should reach Slack")
+		})
+
+		t.Run(tt.name+" accepts distinct block IDs", func(t *testing.T) {
+			resp, err := tt.call(distinct)
+			require.NoError(t, err)
+			require.NotNil(t, resp)
 		})
 	}
 }
