@@ -399,6 +399,13 @@ func postLocalWithMultipartResponse(ctx context.Context, client httpClient, meth
 	return postWithMultipartResponse(ctx, client, method, filepath.Base(fpath), fieldname, token, values, file, intf, d)
 }
 
+// net/http compares request body errors. A pointer is comparable even when
+// the reader's error isn't, and lets us recover that error from client.Do.
+type multipartWriteError struct{ err error }
+
+func (e *multipartWriteError) Error() string { return "writing multipart body: " + e.err.Error() }
+func (e *multipartWriteError) Unwrap() error { return e.err }
+
 func postWithMultipartResponse(ctx context.Context, client httpClient, path, name, fieldname, token string, values url.Values, r io.Reader, intf any, d Debug) (http.Header, error) {
 	pipeReader, pipeWriter := io.Pipe()
 	// Unblock multipart writes if the request returns before consuming the body.
@@ -417,9 +424,7 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 		}
 		finished <- err
 		if err != nil {
-			// net/http compares request body errors. A reader can return
-			// a non-comparable value, so only pass a wrapper to the pipe.
-			err = fmt.Errorf("writing multipart body: %w", err)
+			err = &multipartWriteError{err}
 		}
 		_ = pipeWriter.CloseWithError(err)
 	}()
@@ -431,8 +436,10 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	req.Header.Add("Content-Type", wr.FormDataContentType())
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	resp, err := client.Do(req)
-
 	if err != nil {
+		if writeErr, ok := errors.AsType[*multipartWriteError](err); ok {
+			return nil, writeErr.err
+		}
 		return nil, err
 	}
 	defer resp.Body.Close()

@@ -189,6 +189,44 @@ func TestUploadToURLRequiresSource(t *testing.T) {
 	require.Empty(t, client.requests)
 }
 
+func TestUploadToURLPreservesReaderError(t *testing.T) {
+	for _, http2 := range []bool{false, true} {
+		t.Run(fmt.Sprintf("http2=%t", http2), func(t *testing.T) {
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+			}))
+			server.EnableHTTP2 = http2
+			server.StartTLS()
+			defer server.Close()
+
+			api := New("test-token", OptionAPIURL(server.URL+"/"), OptionHTTPClient(server.Client()))
+			err := api.UploadToURL(t.Context(), UploadToURLParameters{
+				UploadURL: server.URL + "/upload",
+				Filename:  "file.txt",
+				Reader:    io.MultiReader(strings.NewReader("partial"), iotest.ErrReader(io.ErrUnexpectedEOF)),
+			})
+			require.Same(t, io.ErrUnexpectedEOF, err)
+		})
+	}
+}
+
+func TestUploadToURLPreservesTransportError(t *testing.T) {
+	// The transport can fail independently with the same cause as the reader.
+	transportErr := &url.Error{Op: "Post", URL: "https://files.slack.com/upload", Err: io.ErrUnexpectedEOF}
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		_, _ = io.Copy(io.Discard, req.Body)
+		return nil, transportErr
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	err := api.UploadToURL(t.Context(), UploadToURLParameters{
+		UploadURL: transportErr.URL,
+		Filename:  "file.txt",
+		Reader:    iotest.ErrReader(io.ErrUnexpectedEOF),
+	})
+	require.Same(t, transportErr, err)
+}
+
 func TestUploadToURLNonComparableReaderError(t *testing.T) {
 	// The HTTP/1.1 transport compares errors while writing the request body.
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -204,9 +242,7 @@ func TestUploadToURLNonComparableReaderError(t *testing.T) {
 		Reader:    iotest.ErrReader(sourceErr),
 	})
 
-	var got SlackErrorResponse
-	require.ErrorAs(t, err, &got)
-	require.Equal(t, sourceErr, got)
+	require.Exactly(t, sourceErr, err)
 }
 
 func TestGetFileSendsNoBody(t *testing.T) {

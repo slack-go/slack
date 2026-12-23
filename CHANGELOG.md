@@ -226,7 +226,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   arrives before the transport reads the final multipart boundary. In both cases,
   `UploadFile` skips completion.
   Multipart Web API methods stop incomplete uploads before reading the response
-  body and preserve Slack's error details and warnings.
+  body and preserve Slack's error details and warnings. If the HTTP transport
+  reports a multipart reader error, callers receive the original error.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.
