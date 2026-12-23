@@ -2,6 +2,7 @@ package slack
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -195,6 +196,25 @@ func TestSetAppIconReaderErrorWithEmptyResponse(t *testing.T) {
 		File: iotest.ErrReader(io.ErrUnexpectedEOF),
 	})
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+}
+
+func TestSetAppIconEarlyResponseContextError(t *testing.T) {
+	for _, cause := range []error{context.Canceled, context.DeadlineExceeded} {
+		t.Run(cause.Error(), func(t *testing.T) {
+			client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+				t.Cleanup(func() { req.Body.Close() })
+				readErr := fmt.Errorf("reading response: %w", cause)
+				body := io.MultiReader(strings.NewReader(`{"ok":`), iotest.ErrReader(readErr))
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+			})
+			api := New("client-token", OptionHTTPClient(client))
+			err := api.SetAppIconContext(t.Context(), "caller-token", "A123", SetAppIconParameters{
+				File: strings.NewReader("icon"),
+			})
+			require.ErrorContains(t, err, "upload response arrived before the file was fully read")
+			require.ErrorIs(t, err, cause)
+		})
+	}
 }
 
 func TestSetAppIconResponseBeforeRequestEOF(t *testing.T) {

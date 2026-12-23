@@ -468,6 +468,9 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	if uploadErr == nil {
 		return resp.Header, parseErr
 	}
+	if errors.Is(parseErr, context.Canceled) || errors.Is(parseErr, context.DeadlineExceeded) {
+		return resp.Header, errors.Join(uploadErr, parseErr)
+	}
 	// Slack can reject a request with HTTP 200 before reading the file.
 	// Let the caller report that API error and any warnings as usual.
 	if response, ok := intf.(interface{ Err() error }); ok && parseErr == nil && response.Err() != nil {
