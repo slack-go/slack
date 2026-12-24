@@ -190,6 +190,16 @@ func TestUploadToURLRequiresSource(t *testing.T) {
 	require.Empty(t, client.requests)
 }
 
+func TestUploadToURLNilContext(t *testing.T) {
+	var ctx context.Context
+	err := New("test-token").UploadToURL(ctx, UploadToURLParameters{
+		UploadURL: "https://files.slack.com/upload",
+		Filename:  "file.txt",
+		Content:   "contents",
+	})
+	require.EqualError(t, err, "net/http: nil Context")
+}
+
 func TestUploadToURLPreservesReaderError(t *testing.T) {
 	for _, http2 := range []bool{false, true} {
 		t.Run(fmt.Sprintf("http2=%t", http2), func(t *testing.T) {

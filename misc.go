@@ -555,12 +555,13 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	// Unblock multipart writes if the request returns before consuming the body.
 	defer func() { _ = upload.stop() }()
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
 	req, err := fileUploadReq(ctx, path, upload)
 	if err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	req = req.WithContext(ctx)
 	req.Header.Add("Content-Type", contentType)
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
 	resp, err := client.Do(req)
