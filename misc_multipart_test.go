@@ -186,6 +186,69 @@ func TestMultipartUploadEarlyHeaders(t *testing.T) {
 	}
 }
 
+func TestMultipartUploadCanceledAfterHeaders(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source, sourceWriter := io.Pipe()
+		defer sourceWriter.Close()
+		body, bodyWriter := io.Pipe()
+		defer bodyWriter.Close()
+		requestDone := make(chan error, 1)
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			go func() {
+				defer req.Body.Close()
+				_, err := io.Copy(io.Discard, req.Body)
+				requestDone <- err
+			}()
+			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+		})
+		ctx, cancel := context.WithCancelCause(t.Context())
+		done := make(chan error, 1)
+		go func() {
+			done <- New("test-token", OptionHTTPClient(client)).UploadToURL(ctx, UploadToURLParameters{
+				UploadURL: "https://files.slack.com/upload", Filename: "file.txt", Reader: source,
+			})
+		}()
+		// Neither the source nor the response can make progress until we return.
+		synctest.Wait()
+		cause := errors.New("stop upload")
+		cancel(cause)
+		synctest.Wait()
+		select {
+		case err := <-done:
+			if !errors.Is(err, cause) || !errors.Is(err, errUploadStopped) {
+				t.Fatalf("got %v, want the cancellation cause and an interrupted upload", err)
+			}
+		default:
+			t.Fatal("cancellation did not unblock UploadToURL")
+		}
+		if err := <-requestDone; !errors.Is(err, errUploadStopped) {
+			t.Fatalf("request body returned %v, want an interrupted upload", err)
+		}
+	})
+}
+
+func TestMultipartUploadCanceledDuringGrace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		body, writer := io.Pipe()
+		defer writer.Close()
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			defer req.Body.Close()
+			if _, err := io.Copy(io.Discard, req.Body); err != nil {
+				return nil, err
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+		})
+		cause := errors.New("caller deadline")
+		ctx, cancel := context.WithTimeoutCause(t.Context(), uploadResponseGrace/2, cause)
+		defer cancel()
+		_, err := postWithMultipartResponse(ctx, client, "https://example.test/upload",
+			"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
+		if !errors.Is(err, cause) {
+			t.Fatalf("got %v, want the caller's deadline cause", err)
+		}
+	})
+}
+
 func TestMultipartUploadStopIsNotEOF(t *testing.T) {
 	source, writer := io.Pipe()
 	defer writer.Close()
