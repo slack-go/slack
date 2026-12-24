@@ -598,7 +598,7 @@ func (api *Client) AdminConversationsBulkMove(ctx context.Context, params AdminC
 type AdminConversationPrefs struct {
 	WhoCanPost      *AdminConversationPref        `json:"who_can_post,omitempty"`
 	CanThread       *AdminConversationPref        `json:"can_thread,omitempty"`
-	CanHuddle       *AdminConversationPref        `json:"can_huddle,omitempty"`
+	CanHuddle       *AdminConversationPrefEnabled `json:"can_huddle,omitempty"`
 	EnableAtHere    *AdminConversationPrefEnabled `json:"enable_at_here,omitempty"`
 	EnableAtChannel *AdminConversationPrefEnabled `json:"enable_at_channel,omitempty"`
 }
