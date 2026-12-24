@@ -526,11 +526,12 @@ const uploadResponseGrace = 5 * time.Second
 // closing the response would abort that, so give the server time to end it. Don't
 // wait indefinitely: the response may never end.
 //
-// cancel must cancel the request. Closing the body isn't enough to release a
-// blocked read, because closing a gzip response can wait for that read.
-func (u *multipartUpload) drainResponse(body io.Reader, cancel context.CancelFunc) error {
+// The caller cancels the request on return. Only the reader closes the body
+// because Close can race with Read on a custom body or wait for a gzip read.
+func (u *multipartUpload) drainResponse(body io.ReadCloser) error {
 	drained := make(chan error, 1)
 	go func() {
+		defer body.Close()
 		_, err := io.Copy(io.Discard, body)
 		drained <- err
 	}()
@@ -545,7 +546,6 @@ func (u *multipartUpload) drainResponse(body io.Reader, cancel context.CancelFun
 	case err := <-drained:
 		return err
 	case <-timer.C:
-		cancel()
 		return fmt.Errorf("waiting for upload response: %w", context.DeadlineExceeded)
 	}
 }
@@ -571,24 +571,23 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 		}
 		return nil, err
 	}
-	defer resp.Body.Close()
+	if err := checkStatusCode(resp, d); err != nil {
+		_ = upload.stop()
+		_ = resp.Body.Close()
+		return resp.Header, err
+	}
 
 	// Keep uploading while reading the response. The server may send its headers
 	// early, then read the rest of the request before sending the response body.
-	statusErr := checkStatusCode(resp, d)
 	var parseErr error
-	if statusErr == nil {
-		if intf == nil {
-			parseErr = upload.drainResponse(resp.Body, cancel)
-		} else {
-			parseErr = newJSONParser(intf)(resp)
-		}
+	if intf == nil {
+		parseErr = upload.drainResponse(resp.Body)
+	} else {
+		defer resp.Body.Close()
+		parseErr = newJSONParser(intf)(resp)
 	}
 	uploadErr := upload.stop()
 
-	if statusErr != nil {
-		return resp.Header, statusErr
-	}
 	if uploadErr == nil {
 		return resp.Header, parseErr
 	}

@@ -199,6 +199,51 @@ func TestMultipartUploadStopIsNotEOF(t *testing.T) {
 	}
 }
 
+type stalledUploadResponse struct {
+	release chan struct{}
+	closed  chan struct{}
+}
+
+func (b *stalledUploadResponse) Read([]byte) (int, error) {
+	<-b.release
+	return 0, io.EOF
+}
+
+func (b *stalledUploadResponse) Close() error {
+	close(b.closed)
+	return nil
+}
+
+func TestMultipartUploadCloseAfterRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		body := &stalledUploadResponse{release: make(chan struct{}), closed: make(chan struct{})}
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			defer req.Body.Close()
+			if _, err := io.Copy(io.Discard, req.Body); err != nil {
+				return nil, err
+			}
+			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+		})
+		_, err := postWithMultipartResponse(t.Context(), client, "https://example.test/upload",
+			"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("got %v, want an upload response timeout", err)
+		}
+		select {
+		case <-body.closed:
+			t.Error("response closed while Read was blocked")
+		default:
+		}
+		close(body.release)
+		synctest.Wait()
+		select {
+		case <-body.closed:
+		default:
+			t.Error("response left open after Read returned")
+		}
+	})
+}
+
 func TestMultipartUploadUnfinishedResponse(t *testing.T) {
 	// Closing a gzip response can wait for a blocked read.
 	for _, encoding := range []string{"identity", "gzip"} {
