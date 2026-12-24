@@ -1,6 +1,7 @@
 package slack
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -348,6 +350,46 @@ func TestUpdateRemoteFileWithPreviewImageReader(t *testing.T) {
 	if _, err := api.UpdateRemoteFile("fileID", params); err != nil {
 		t.Errorf("Unexpected error: %s", err)
 	}
+}
+
+func TestRemoteFileCanceledWithPreviousUploadError(t *testing.T) {
+	previous := &IncompleteUploadError{Err: io.ErrUnexpectedEOF}
+	ctx, cancel := context.WithCancelCause(t.Context())
+	cancel(previous)
+	api := New("test-token")
+	params := RemoteFileParameters{
+		ExternalID:  "external",
+		ExternalURL: "https://example.com/file",
+		Title:       "title",
+	}
+	check := func(file *RemoteFile, err error) {
+		t.Helper()
+		require.ErrorIs(t, err, previous)
+		require.Nil(t, file)
+	}
+	check(api.AddRemoteFileContext(ctx, params))
+	check(api.UpdateRemoteFileContext(ctx, "F1", params))
+	params.PreviewImageReader = strings.NewReader("preview")
+	check(api.AddRemoteFileContext(ctx, params))
+	check(api.UpdateRemoteFileContext(ctx, "F1", params))
+}
+
+func TestRemoteFileInvalidResponseWithPreviousUploadError(t *testing.T) {
+	previous := &IncompleteUploadError{Err: io.ErrUnexpectedEOF}
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		_, _ = io.Copy(io.Discard, req.Body)
+		// The decoder sets OK before it encounters the invalid file ID.
+		body := strings.NewReader(`{"ok":true,"file":{"id":42}}`)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	file, err := api.UpdateRemoteFile("F1", RemoteFileParameters{
+		PreviewImageReader: iotest.ErrReader(previous),
+	})
+	require.ErrorIs(t, err, previous)
+	require.ErrorAs(t, err, new(*json.UnmarshalTypeError))
+	require.Nil(t, file)
 }
 
 func TestRemoteFileReturnedWithIncompletePreview(t *testing.T) {
