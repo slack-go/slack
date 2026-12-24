@@ -225,8 +225,8 @@ func TestMultipartUploadUnfinishedResponse(t *testing.T) {
 
 				_, err := postWithMultipartResponse(t.Context(), &http.Client{Transport: transport}, "http://example.test/upload",
 					"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
-				if err != nil {
-					t.Fatal(err)
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatalf("got %v, want an upload response timeout", err)
 				}
 			})
 		})

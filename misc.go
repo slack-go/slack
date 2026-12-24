@@ -546,7 +546,7 @@ func (u *multipartUpload) drainResponse(body io.Reader, cancel context.CancelFun
 		return err
 	case <-timer.C:
 		cancel()
-		return nil
+		return fmt.Errorf("waiting for upload response: %w", context.DeadlineExceeded)
 	}
 }
 

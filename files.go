@@ -584,6 +584,8 @@ func (api *Client) GetUploadURLExternalContext(ctx context.Context, params GetUp
 //
 // Set Content, File, or Reader to provide the upload data.
 // The request carries the token, so the URL must pass the same check as in GetFile.
+// If the response has not ended five seconds after the transport reads the
+// upload, the returned error matches [context.DeadlineExceeded].
 func (api *Client) UploadToURL(ctx context.Context, params UploadToURLParameters) (err error) {
 	if err := ensureURLMayReceiveToken(api.endpoint, params.UploadURL); err != nil {
 		return err

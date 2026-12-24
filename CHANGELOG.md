@@ -224,7 +224,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accept value forms of supported block elements in `NewAccessory`.
 - Return an error from `UploadToURL` when no upload source is provided, the transport
   stops before reading the final multipart boundary, or the response body cannot
-  be read to completion. In each case, `UploadFile` skips completion.
+  be read to completion. If the response is still open five seconds after the
+  transport reads the upload, `UploadToURL` returns an error that matches
+  `context.DeadlineExceeded`. In each case, `UploadFile` skips completion.
   Multipart Web API methods keep uploading while they read the response, then
   abort an incomplete upload and preserve Slack's error details and warnings.
   If Slack accepts the call without the whole file, they return the new
