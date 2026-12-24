@@ -222,9 +222,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   clear them, and a failed decode leaves them unchanged. Decoding no longer writes into
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
 - Accept value forms of supported block elements in `NewAccessory`.
-- Return an error from `UploadToURL` when no upload source is provided or HTTP 200
-  arrives before the transport reads the final multipart boundary. In both cases,
-  `UploadFile` skips completion.
+- Return an error from `UploadToURL` when no upload source is provided, the transport
+  stops before reading the final multipart boundary, or the response body cannot
+  be read to completion. In each case, `UploadFile` skips completion.
   Multipart Web API methods keep uploading while they read the response, then
   abort an incomplete upload and preserve Slack's error details and warnings.
   If Slack accepts the call without the whole file, they return the new

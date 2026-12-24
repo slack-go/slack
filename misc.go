@@ -589,10 +589,6 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 		return resp.Header, statusErr
 	}
 	if uploadErr == nil {
-		if intf == nil {
-			// The status alone confirms the upload; the body is unused.
-			return resp.Header, nil
-		}
 		return resp.Header, parseErr
 	}
 	if parseErr != nil {

@@ -466,6 +466,30 @@ func completeURLUpload(rw http.ResponseWriter, r *http.Request) {
 	rw.Write(response)
 }
 
+func TestUploadFileContextRejectsFailedResponse(t *testing.T) {
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		if _, err := io.Copy(io.Discard, req.Body); err != nil {
+			return nil, err
+		}
+		var body io.Reader
+		switch req.URL.Path {
+		case "/api/files.getUploadURLExternal":
+			body = strings.NewReader(`{"ok":true,"upload_url":"https://files.slack.com/upload","file_id":"F1"}`)
+		case "/upload":
+			body = iotest.ErrReader(io.ErrUnexpectedEOF)
+		default:
+			t.Fatalf("unexpected request after failed upload: %s", req.URL.Path)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	_, err := api.UploadFileContext(t.Context(), UploadFileParameters{
+		Filename: "file.txt", Content: "x", FileSize: 1,
+	})
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+}
+
 func TestUploadFileContextRejectsEarlyResponse(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/files.getUploadURLExternal", func(w http.ResponseWriter, r *http.Request) {
