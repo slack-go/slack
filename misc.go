@@ -10,6 +10,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/http/httptrace"
 	"net/http/httputil"
 	"net/url"
 	"os"
@@ -17,6 +18,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -466,6 +469,11 @@ type multipartUpload struct {
 	copied   chan struct{}
 	finished chan struct{}
 	err      error // set before finished is closed
+
+	closed    chan struct{}
+	closeOnce sync.Once
+	traced    atomic.Bool
+	written   chan error
 }
 
 func startMultipartUpload(values url.Values, fieldname, name string, r io.Reader) (upload *multipartUpload, contentType string) {
@@ -475,6 +483,8 @@ func startMultipartUpload(values url.Values, fieldname, name string, r io.Reader
 		writer:     pipeWriter,
 		copied:     make(chan struct{}),
 		finished:   make(chan struct{}),
+		closed:     make(chan struct{}),
+		written:    make(chan error, 1),
 	}
 	wr := multipart.NewWriter(multipartPipeWriter{pipeWriter})
 	go func() {
@@ -491,6 +501,12 @@ func startMultipartUpload(values url.Values, fieldname, name string, r io.Reader
 		_ = pipeWriter.CloseWithError(err)
 	}()
 	return upload, wr.FormDataContentType()
+}
+
+// Closing the request body can leave the file reader blocked indefinitely.
+func (u *multipartUpload) Close() error {
+	u.closeOnce.Do(func() { close(u.closed) })
+	return u.PipeReader.Close()
 }
 
 // stop ends the upload and returns nil if the final boundary was already read.
@@ -521,36 +537,70 @@ func (u *multipartUpload) Read(p []byte) (int, error) {
 // transport has read the whole upload.
 const uploadResponseGrace = 5 * time.Second
 
-// drainResponse reads an unused response body while the upload is in progress.
-// The transport may still be sending the last of the upload when it finishes, and
-// closing the response would abort that, so give the server time to end it. Don't
-// wait indefinitely: the response may never end.
-//
-// The caller cancels the request on return. Only the reader closes the body
-// because Close can race with Read on a custom body or wait for a gzip read.
-func (u *multipartUpload) drainResponse(ctx context.Context, body io.ReadCloser) error {
+var errUploadResponseTimeout = fmt.Errorf("waiting for upload response: %w", context.DeadlineExceeded)
+
+// Start the grace period even if Do is still waiting for response headers.
+func (u *multipartUpload) limitResponse(ctx context.Context, cancel context.CancelCauseFunc) {
+	select {
+	case <-ctx.Done():
+		return
+	case <-u.finished:
+	case <-u.closed:
+	}
+	timer := time.NewTimer(uploadResponseGrace)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-timer.C:
+		cancel(errUploadResponseTimeout)
+	}
+}
+
+// HTTP/2 can read the entire boundary before it has window credit to send it.
+// Only wait for a write callback from transports that traced the headers.
+func (u *multipartUpload) trace() *httptrace.ClientTrace {
+	return &httptrace.ClientTrace{
+		WroteHeaders: func() { u.traced.Store(true) },
+		WroteRequest: func(info httptrace.WroteRequestInfo) {
+			if u.traced.Load() {
+				select {
+				case u.written <- info.Err:
+				default:
+				}
+			}
+		},
+	}
+}
+
+func (u *multipartUpload) waitForWrite(ctx context.Context) error {
+	if !u.traced.Load() {
+		return nil
+	}
+	select {
+	case err := <-u.written:
+		return err
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	case <-time.After(uploadResponseGrace):
+		return errUploadResponseTimeout
+	}
+}
+
+func drainUploadResponse(ctx context.Context, body io.ReadCloser) error {
 	drained := make(chan error, 1)
 	go func() {
-		defer body.Close()
 		_, err := io.Copy(io.Discard, body)
 		drained <- err
+		// Closing can abort a pending request write. The caller cancels ctx
+		// on return. Keep Close here so it never races a custom body's Read.
+		<-ctx.Done()
+		_ = body.Close()
 	}()
 	select {
 	case err := <-drained:
 		return err
 	case <-ctx.Done():
 		return context.Cause(ctx)
-	case <-u.finished:
-	}
-	timer := time.NewTimer(uploadResponseGrace)
-	defer timer.Stop()
-	select {
-	case err := <-drained:
-		return err
-	case <-ctx.Done():
-		return context.Cause(ctx)
-	case <-timer.C:
-		return fmt.Errorf("waiting for upload response: %w", context.DeadlineExceeded)
 	}
 }
 
@@ -563,13 +613,19 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	req = req.WithContext(ctx)
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	req = req.WithContext(httptrace.WithClientTrace(ctx, upload.trace()))
 	req.Header.Add("Content-Type", contentType)
 	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", token))
+	if intf == nil {
+		go upload.limitResponse(ctx, cancel)
+	}
 	resp, err := client.Do(req)
 	if err != nil {
+		if errors.Is(context.Cause(ctx), errUploadResponseTimeout) {
+			return nil, errUploadResponseTimeout
+		}
 		if readErr, ok := multipartSourceError(err); ok {
 			return nil, readErr
 		}
@@ -581,17 +637,31 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 		return resp.Header, err
 	}
 
+	// Client.Timeout can shorten the deadline. Duplicating the caller's timer
+	// could replace a custom cancellation cause with context.DeadlineExceeded.
+	if resp.Request != nil {
+		caller, hasCaller := ctx.Deadline()
+		if deadline, ok := resp.Request.Context().Deadline(); ok && (!hasCaller || deadline.Before(caller)) {
+			var stop context.CancelFunc
+			ctx, stop = context.WithDeadline(ctx, deadline)
+			defer stop()
+		}
+	}
+
 	// Keep uploading while reading the response. The server may send its headers
 	// early, then read the rest of the request before sending the response body.
 	var parseErr error
 	if intf == nil {
-		parseErr = upload.drainResponse(ctx, resp.Body)
+		parseErr = drainUploadResponse(ctx, resp.Body)
 	} else {
 		defer resp.Body.Close()
 		parseErr = newJSONParser(intf)(resp)
 	}
 	uploadErr := upload.stop()
 
+	if uploadErr == nil && parseErr == nil {
+		uploadErr = upload.waitForWrite(ctx)
+	}
 	if uploadErr == nil {
 		return resp.Header, parseErr
 	}
@@ -602,15 +672,25 @@ func postWithMultipartResponse(ctx context.Context, client httpClient, path, nam
 		}
 		return resp.Header, errors.Join(uploadErr, parseErr)
 	}
-	if response, ok := intf.(interface{ Err() error }); ok {
-		// Slack can reject a request with HTTP 200 before reading the file.
-		// Let the caller report that API error and any warnings as usual.
-		if response.Err() != nil {
-			return resp.Header, nil
-		}
-		return resp.Header, &IncompleteUploadError{Err: uploadErr}
+	if response, ok := intf.(interface{ uploadError(error) error }); ok {
+		return resp.Header, response.uploadError(uploadErr)
 	}
 	return resp.Header, uploadErr
+}
+
+func (s SlackResponse) uploadError(uploadErr error) error {
+	if s.Ok {
+		return &IncompleteUploadError{Err: uploadErr}
+	}
+	if apiErr := s.Err(); apiErr != nil {
+		// A rejection can itself stop the upload. Let the caller report
+		// that rejection alone, but keep independent file errors.
+		if errors.Is(uploadErr, errUploadStopped) {
+			return nil
+		}
+		return errors.Join(uploadErr, apiErr)
+	}
+	return uploadErr
 }
 
 func writeMultipartFile(w *multipart.Writer, values url.Values, fieldname, name string, r io.Reader) error {

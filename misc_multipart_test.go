@@ -2,6 +2,7 @@ package slack
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"testing/iotest"
 	"testing/synctest"
+	"time"
 )
 
 func TestMultipartUploadRequestFailure(t *testing.T) {
@@ -62,6 +64,56 @@ type multipartTestClient func(*http.Request) (*http.Response, error)
 
 func (f multipartTestClient) Do(req *http.Request) (*http.Response, error) {
 	return f(req)
+}
+
+func (f multipartTestClient) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
+
+func TestMultipartUploadWaitsForBoundaryWrite(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		t.Run(fmt.Sprintf("fail=%t", fail), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				writing, release := make(chan struct{}), make(chan struct{})
+				written := make(chan error, 1)
+				// Like HTTP/2 waiting for window credit, the transport has
+				// read the boundary but cannot send it yet.
+				dst := writerFunc(func(p []byte) (int, error) {
+					if bytes.Contains(p, []byte("--\r\n")) {
+						close(writing)
+						<-release
+						if fail {
+							return 0, io.ErrClosedPipe
+						}
+					}
+					return len(p), nil
+				})
+				client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+					go func() { written <- req.Write(dst) }()
+					<-writing
+					return &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}, nil
+				})
+				done := make(chan error, 1)
+				go func() {
+					done <- New("test-token", OptionHTTPClient(client)).UploadToURL(t.Context(), UploadToURLParameters{
+						UploadURL: "https://files.slack.com/upload", Filename: "file.txt", Content: "contents",
+					})
+				}()
+				synctest.Wait()
+				if len(done) != 0 {
+					t.Error("returned before writing the boundary")
+				}
+				close(release)
+				if err, want := <-done, <-written; !errors.Is(err, want) {
+					t.Fatalf("got %v, want write result %v", err, want)
+				}
+			})
+		})
+	}
 }
 
 func TestMultipartUploadEOFOnReturn(t *testing.T) {
@@ -236,7 +288,7 @@ func TestMultipartUploadCanceledDuringGrace(t *testing.T) {
 			if _, err := io.Copy(io.Discard, req.Body); err != nil {
 				return nil, err
 			}
-			return &http.Response{StatusCode: http.StatusOK, Body: body}, nil
+			return &http.Response{StatusCode: http.StatusOK, Body: body, Request: req}, nil
 		})
 		cause := errors.New("caller deadline")
 		ctx, cancel := context.WithTimeoutCause(t.Context(), uploadResponseGrace/2, cause)
@@ -247,6 +299,89 @@ func TestMultipartUploadCanceledDuringGrace(t *testing.T) {
 			t.Fatalf("got %v, want the caller's deadline cause", err)
 		}
 	})
+}
+
+func TestMultipartUploadBlockedSource(t *testing.T) {
+	for _, abandon := range []bool{false, true} {
+		t.Run(fmt.Sprintf("abandon=%t", abandon), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				reading, release := make(chan struct{}), make(chan struct{})
+				defer close(release)
+				source := readerFunc(func([]byte) (int, error) {
+					close(reading)
+					<-release
+					return 0, io.EOF
+				})
+				body, writer := io.Pipe()
+				defer writer.Close()
+				transport := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+					go func() {
+						defer req.Body.Close()
+						_, _ = io.Copy(io.Discard, req.Body)
+					}()
+					<-reading
+					if abandon {
+						_ = req.Body.Close()
+					}
+					return &http.Response{Request: req, StatusCode: http.StatusOK, Body: body}, nil
+				})
+				var client httpClient = transport
+				limit := uploadResponseGrace
+				if !abandon {
+					limit = time.Second
+					client = &http.Client{Transport: transport, Timeout: limit}
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), time.Hour)
+				defer cancel()
+				start := time.Now()
+				err := New("test-token", OptionHTTPClient(client)).UploadToURL(ctx, UploadToURLParameters{
+					UploadURL: "https://files.slack.com/upload", Filename: "file.txt", Reader: source,
+				})
+				if !errors.Is(err, errUploadStopped) || !errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("got %v, want interrupted upload and timeout", err)
+				}
+				if elapsed := time.Since(start); elapsed != limit {
+					t.Errorf("returned after %v, want %v", elapsed, limit)
+				}
+			})
+		})
+	}
+}
+
+func TestMultipartUploadGraceIncludesHeaders(t *testing.T) {
+	for _, delay := range []time.Duration{4 * time.Second, time.Hour} {
+		t.Run(delay.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				conn, peer := net.Pipe()
+				defer peer.Close()
+				transport := &http.Transport{
+					DialContext: func(context.Context, string, string) (net.Conn, error) { return conn, nil },
+				}
+				defer transport.CloseIdleConnections()
+				go func() {
+					req, err := http.ReadRequest(bufio.NewReader(peer))
+					if err != nil {
+						t.Error(err)
+						return
+					}
+					if _, err := io.Copy(io.Discard, req.Body); err != nil {
+						t.Error(err)
+						return
+					}
+					time.AfterFunc(delay, func() {
+						_, _ = io.WriteString(peer, "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n")
+						time.AfterFunc(2*time.Second, func() { _, _ = io.WriteString(peer, "OK") })
+					})
+				}()
+				start := time.Now()
+				_, err := postWithMultipartResponse(t.Context(), &http.Client{Transport: transport}, "http://example.test/upload",
+					"file.txt", "file", "test-token", nil, strings.NewReader("contents"), nil, discard{})
+				if !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != uploadResponseGrace {
+					t.Fatalf("got %v after %v, want timeout after %v", err, time.Since(start), uploadResponseGrace)
+				}
+			})
+		})
+	}
 }
 
 func TestMultipartUploadStopIsNotEOF(t *testing.T) {

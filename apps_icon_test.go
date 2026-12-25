@@ -200,6 +200,29 @@ func TestSetAppIconReaderErrorWithEmptyResponse(t *testing.T) {
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 }
 
+func TestSetAppIconReaderAndSlackErrors(t *testing.T) {
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		_, err := io.Copy(io.Discard, req.Body)
+		require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+		body := `{"ok":false,"error":"error_bad_format","warning":"missing_charset","response_metadata":{"messages":["invalid image"]}}`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	var warnings []string
+	api := New("client-token", OptionHTTPClient(client), OptionOnWarning(func(_ string, _ any, w *Warning) {
+		warnings = append(warnings, w.Codes...)
+	}))
+	err := api.SetAppIcon("caller-token", "A123", SetAppIconParameters{
+		File: iotest.ErrReader(io.ErrUnexpectedEOF),
+	})
+	var slackErr SlackErrorResponse
+	require.ErrorAs(t, err, &slackErr)
+	assert.Equal(t, "error_bad_format", slackErr.Err)
+	assert.Equal(t, []string{"invalid image"}, slackErr.ResponseMetadata.Messages)
+	assert.Equal(t, []string{"missing_charset"}, warnings)
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+}
+
 func TestSetAppIconEarlyResponseReadError(t *testing.T) {
 	// net/http reports the cause passed to a context.CancelCauseFunc.
 	customCause := errors.New("shutting down")
@@ -322,4 +345,13 @@ func TestSetAppIconEarlyResponse(t *testing.T) {
 		var incomplete *IncompleteUploadError
 		require.ErrorAs(t, upload(`{"ok":true}`), &incomplete)
 	})
+
+	for _, body := range []string{`{"ok":false}`, `{}`, `null`} {
+		t.Run(body, func(t *testing.T) {
+			err := upload(body)
+			require.ErrorIs(t, err, errUploadStopped)
+			var incomplete *IncompleteUploadError
+			require.NotErrorAs(t, err, &incomplete)
+		})
+	}
 }

@@ -223,16 +223,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
 - Accept value forms of supported block elements in `NewAccessory`.
 - Return an error from `UploadToURL` when no upload source is provided, the transport
-  stops before reading the final multipart boundary, or the response body cannot
-  be read to completion. If the response is still open five seconds after the
-  transport reads the upload, `UploadToURL` returns an error that matches
+  fails to send the final multipart boundary, or the response cannot be read to
+  completion. Once the transport reads the boundary, it has five seconds to finish
+  writing the request and receive the response, including headers. An earlier
+  caller or HTTP client deadline still applies. A timeout matches
   `context.DeadlineExceeded`. In each case, `UploadFile` skips completion.
   Multipart Web API methods keep uploading while they read the response, then
   abort an incomplete upload and preserve Slack's error details and warnings.
-  If Slack accepts the call without the whole file, they return the new
-  `IncompleteUploadError`; `AddRemoteFile` and `UpdateRemoteFile` return the
-  remote file with it. If reading or decoding
-  the response also fails, callers can inspect both errors with `errors.Is`.
+  If Slack rejects the call and the file reader fails, callers can inspect both
+  errors. Only an explicit `"ok":true` with an incomplete upload produces the new
+  `IncompleteUploadError`. `AddRemoteFile` and `UpdateRemoteFile` return the
+  remote file with it. If reading or decoding the response also fails, callers
+  can inspect both errors with `errors.Is`.
   If the HTTP client reports only a multipart reader error, callers receive
   the original error even when wrapped by `errors.Join`. If the client joins
   it with a transport failure, callers can inspect both with `errors.Is`.
