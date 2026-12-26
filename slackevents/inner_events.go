@@ -1079,6 +1079,15 @@ type AppDeletedEvent struct {
 	EventTs    string `json:"event_ts"`
 }
 
+// ManagedAppDeletedEvent is sent to a manager app when a managed app is deleted.
+//
+// Slack event docs: https://docs.slack.dev/reference/events/managed_app_deleted
+type ManagedAppDeletedEvent struct {
+	Type           string `json:"type"`
+	AppID          string `json:"app_id"`
+	EventTimestamp string `json:"event_ts"`
+}
+
 type AppInstalledEvent struct {
 	Type       string `json:"type"`
 	AppID      string `json:"app_id"`
@@ -1319,6 +1328,16 @@ type UserStatusChangedEvent struct {
 	EventTS string `json:"event_ts"`
 }
 
+// UserGuestStatusChangedEvent is sent when a user moves between member and guest.
+//
+// Slack event docs: https://docs.slack.dev/reference/events/user_guest_status_changed
+type UserGuestStatusChangedEvent struct {
+	Type           string      `json:"type"`
+	User           *slack.User `json:"user"`
+	CacheTS        int64       `json:"cache_ts"`
+	EventTimestamp string      `json:"event_ts"`
+}
+
 // EntityDetailsRequestedEvent is sent when entity details are requested
 // This event is fired when a user clicks on a Work Object link and Slack requests
 // details about the entity from your app.
@@ -1498,6 +1517,8 @@ const (
 	InviteRequested = EventsAPIType("invite_requested")
 	// LinkShared A message was posted containing one or more links relevant to your application
 	LinkShared = EventsAPIType("link_shared")
+	// ManagedAppDeleted is sent to a manager app when a managed app is deleted
+	ManagedAppDeleted = EventsAPIType("managed_app_deleted")
 	// MemberJoinedChannel is sent if a member joined a channel.
 	MemberJoinedChannel = EventsAPIType("member_joined_channel")
 	// MemberLeftChannel is sent if a member left a channel.
@@ -1560,6 +1581,8 @@ const (
 	UserConnection = EventsAPIType("user_connection")
 	// UserConnectionStatusRequested requests a user's app connection status.
 	UserConnectionStatusRequested = EventsAPIType("user_connection_status_requested")
+	// UserGuestStatusChanged is sent when a user moves between member and guest
+	UserGuestStatusChanged = EventsAPIType("user_guest_status_changed")
 	// UserHuddleChanged is an event when a user's huddle status changes
 	UserHuddleChanged = EventsAPIType("user_huddle_changed")
 	// UserProfileChanged is sent if a user's profile information has changed.
@@ -1633,6 +1656,7 @@ var EventsAPIInnerEventMapping = map[EventsAPIType]any{
 	ImOpen:                        ImOpenEvent{},
 	InviteRequested:               InviteRequestedEvent{},
 	LinkShared:                    LinkSharedEvent{},
+	ManagedAppDeleted:             ManagedAppDeletedEvent{},
 	MemberJoinedChannel:           MemberJoinedChannelEvent{},
 	MemberLeftChannel:             MemberLeftChannelEvent{},
 	Message:                       MessageEvent{},
@@ -1664,6 +1688,7 @@ var EventsAPIInnerEventMapping = map[EventsAPIType]any{
 	UserChange:                    UserChangeEvent{},
 	UserConnection:                UserConnectionEvent{},
 	UserConnectionStatusRequested: UserConnectionStatusRequestedEvent{},
+	UserGuestStatusChanged:        UserGuestStatusChangedEvent{},
 	UserHuddleChanged:             UserHuddleChangedEvent{},
 	UserProfileChanged:            UserProfileChangedEvent{},
 	UserStatusChanged:             UserStatusChangedEvent{},
