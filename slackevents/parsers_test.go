@@ -47,6 +47,31 @@ func TestParseEventPreservesInnerJSONError(t *testing.T) {
 	require.ErrorAs(t, unmarshalError.ErrorObj, &typeError)
 }
 
+func TestParseEventManagedAppDeleted(t *testing.T) {
+	payload := `{"token":"XXYYZZ","team_id":"T123ACB456","api_app_id":"A11111111","event":{"type":"managed_app_deleted","app_id":"A12345678","event_ts":"1757550000.000100"},"type":"event_callback","event_id":"Ev0123ABC456","event_time":1757550000}`
+	event, err := ParseEvent(json.RawMessage(payload), OptionNoVerifyToken())
+	require.NoError(t, err)
+	inner, ok := event.InnerEvent.Data.(*ManagedAppDeletedEvent)
+	require.True(t, ok, "expected *ManagedAppDeletedEvent, got %T", event.InnerEvent.Data)
+	require.Equal(t, "managed_app_deleted", inner.Type)
+	require.Equal(t, "A12345678", inner.AppID)
+	require.Equal(t, "1757550000.000100", inner.EventTimestamp)
+}
+
+func TestParseEventUserGuestStatusChanged(t *testing.T) {
+	payload := `{"token":"XXYYZZ","team_id":"T123ACB456","api_app_id":"A11111111","event":{"type":"user_guest_status_changed","user":{"id":"U12345678","team_id":"T123ACB456","name":"guest","is_restricted":true,"is_ultra_restricted":false},"cache_ts":1757550000,"event_ts":"1757550000.000100"},"type":"event_callback","event_id":"Ev0123ABC456","event_time":1757550000}`
+	event, err := ParseEvent(json.RawMessage(payload), OptionNoVerifyToken())
+	require.NoError(t, err)
+	inner, ok := event.InnerEvent.Data.(*UserGuestStatusChangedEvent)
+	require.True(t, ok, "expected *UserGuestStatusChangedEvent, got %T", event.InnerEvent.Data)
+	require.Equal(t, "user_guest_status_changed", inner.Type)
+	require.NotNil(t, inner.User)
+	require.Equal(t, "U12345678", inner.User.ID)
+	require.True(t, inner.User.IsRestricted)
+	require.Equal(t, int64(1757550000), inner.CacheTS)
+	require.Equal(t, "1757550000.000100", inner.EventTimestamp)
+}
+
 func TestParserOuterCallBackEvent(t *testing.T) {
 	eventsAPIRawCallbackEvent := `
     {
