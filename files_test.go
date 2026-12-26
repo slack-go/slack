@@ -500,6 +500,51 @@ func TestUploadFileContextRejectsFailedResponse(t *testing.T) {
 	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
 }
 
+func TestUploadFileContextClosesUploadBeforeCompletion(t *testing.T) {
+	closed := make(chan struct{})
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		if req.URL.Path == "/upload" {
+			parts, err := req.MultipartReader()
+			require.NoError(t, err)
+			part, err := parts.NextPart()
+			require.NoError(t, err)
+			require.Equal(t, "file", part.FormName())
+			require.Equal(t, "file.txt", part.FileName())
+			data, err := io.ReadAll(part)
+			require.NoError(t, err)
+			require.Equal(t, "contents", string(data))
+			_, err = parts.NextPart()
+			require.ErrorIs(t, err, io.EOF)
+			release := make(chan struct{})
+			close(release)
+			return &http.Response{StatusCode: http.StatusOK, Body: &stalledUploadResponse{release: release, closed: closed}}, nil
+		}
+		_, _ = io.Copy(io.Discard, req.Body)
+		var reply string
+		switch req.URL.Path {
+		case "/api/files.getUploadURLExternal":
+			reply = `{"ok":true,"upload_url":"https://files.slack.com/upload","file_id":"F1"}`
+		case "/api/files.completeUploadExternal":
+			select {
+			case <-closed:
+			default:
+				t.Error("completed the upload before closing its response")
+			}
+			reply = `{"ok":true,"files":[{"id":"F1"}]}`
+		default:
+			t.Fatalf("unexpected request %s", req.URL.Path)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(reply))}, nil
+	})
+	api := New("token", OptionHTTPClient(client))
+	file, err := api.UploadFileContext(t.Context(), UploadFileParameters{
+		Filename: "file.txt", FileSize: 8, Content: "contents",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "F1", file.ID)
+}
+
 func TestUploadFileContextRejectsEarlyResponse(t *testing.T) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/files.getUploadURLExternal", func(w http.ResponseWriter, r *http.Request) {

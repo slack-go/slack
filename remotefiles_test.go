@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -419,4 +420,62 @@ func TestRemoteFileReturnedWithIncompletePreview(t *testing.T) {
 	}
 	check(api.AddRemoteFile(params))
 	check(api.UpdateRemoteFile("F1", params))
+}
+
+func TestRemoteFileRejectedOrInvalidPreviewResponse(t *testing.T) {
+	readErr := errors.New("response interrupted")
+	success := `{"ok":true,"file":{"id":"F1"}}`
+	for _, tt := range []struct {
+		name string
+		body string
+		err  error
+	}{
+		{"Slack rejection", `{"ok":false,"error":"bad_format"}`, nil},
+		{"invalid suffix", success + "!", nil},
+		{"second JSON value", success + `{"ok":false}`, nil},
+		{"last read failed", success, readErr},
+		{"closed with final bytes", success, net.ErrClosed},
+		{"closed before stop", success, net.ErrClosed},
+		{"next read failed", success, readErr},
+		{"split invalid suffix", success, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+				t.Cleanup(func() { _ = req.Body.Close() })
+				_, _ = io.CopyN(io.Discard, req.Body, 1)
+				if tt.name == "closed before stop" {
+					_ = req.Body.Close()
+				}
+				var r io.Reader = strings.NewReader(tt.body)
+				switch tt.name {
+				case "split invalid suffix":
+					r = io.MultiReader(r, strings.NewReader("!"))
+				case "next read failed", "closed before stop":
+					r = io.MultiReader(r, iotest.ErrReader(tt.err))
+				case "last read failed", "closed with final bytes":
+					r = iotest.DataErrReader(io.MultiReader(r, iotest.ErrReader(tt.err)))
+				}
+				return &http.Response{StatusCode: http.StatusOK, ProtoMajor: 1, Body: io.NopCloser(r)}, nil
+			})
+			api := New("token", OptionHTTPClient(client))
+			params := RemoteFileParameters{ExternalID: "E1", ExternalURL: "https://example.test", Title: "title", PreviewImageReader: strings.NewReader("preview")}
+			check := func(file *RemoteFile, err error) {
+				t.Helper()
+				require.Error(t, err)
+				assert.Nil(t, file)
+				var incomplete *IncompleteUploadError
+				assert.NotErrorAs(t, err, &incomplete)
+				if tt.err != nil {
+					require.ErrorIs(t, err, tt.err)
+				}
+				if tt.name == "Slack rejection" {
+					var rejection SlackErrorResponse
+					require.ErrorAs(t, err, &rejection)
+					assert.Equal(t, "bad_format", rejection.Err)
+				}
+			}
+			check(api.AddRemoteFile(params))
+			check(api.UpdateRemoteFile("F1", params))
+		})
+	}
 }
