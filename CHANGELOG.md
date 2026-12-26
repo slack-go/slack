@@ -266,7 +266,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
 - Preserve the folder ID in `Bookmark.ParentID` for bookmarks returned by add, edit, and list.
 - Accept value forms of supported block elements in `NewAccessory`.
-- Return an error from `UploadToURL` when no upload source is provided.
+- Reject missing, incomplete or unconfirmed uploads in `UploadToURL` and skip
+  `files.completeUploadExternal` on failure. After early response headers, each
+  read of request data resets a five-second idle timeout. Once the transport
+  reads the final multipart boundary, it has five seconds to finish writing and
+  receive the full response. Earlier caller and HTTP client deadlines apply.
+  Timeouts match `context.DeadlineExceeded`.
+- Preserve Slack errors and warnings on interrupted multipart Web API calls.
+  If Slack explicitly accepts a call before the upload finishes, the method
+  returns `IncompleteUploadError`. `AddRemoteFile` and `UpdateRemoteFile` also
+  return the accepted remote file. A reader error is returned unchanged when
+  it is the only failure. Use `errors.Is` and `errors.As` to inspect concurrent
+  reader, HTTP, Slack and timeout errors.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
 - Escape quotes and backslashes in slacktest's `bots.info` response so
   `GetBotInfo` returns the configured bot name and ID intact.

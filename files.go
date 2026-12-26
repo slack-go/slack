@@ -584,6 +584,16 @@ func (api *Client) GetUploadURLExternalContext(ctx context.Context, params GetUp
 //
 // Set Content, File, or Reader to provide the upload data.
 // The request carries the token, so the URL must pass the same check as in GetFile.
+//
+// If response headers arrive during the upload, each read of request data
+// gives the transport another five seconds to make progress. Once it reads
+// the final multipart boundary, it has five seconds to finish writing the
+// request and receive the full response, including headers. A timeout
+// matches [context.DeadlineExceeded] and prevents [Client.UploadFile] from
+// completing the upload.
+//
+// A custom HTTP client's Do method must honor request cancellation. If a
+// caller-supplied Reader is blocked in Read, that read may outlive this call.
 func (api *Client) UploadToURL(ctx context.Context, params UploadToURLParameters) (err error) {
 	if err := ensureURLMayReceiveToken(api.endpoint, params.UploadURL); err != nil {
 		return err

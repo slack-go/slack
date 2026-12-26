@@ -107,13 +107,30 @@ func (api *Client) remoteFileRequest(ctx context.Context, path string, values ur
 	return response, response.Err()
 }
 
+func (r *remoteFileResponseFull) uploadResult(err error) (*RemoteFile, error) {
+	if err == nil {
+		return &r.RemoteFile, r.Err()
+	}
+	// A cancellation cause can carry an older upload error, and a failed
+	// decode can leave Ok set. Only accept the multipart helper's direct error.
+	//nolint:errorlint // Wrapped or joined errors do not confirm acceptance.
+	if _, ok := err.(*IncompleteUploadError); ok && r != nil && r.Ok {
+		return &r.RemoteFile, err
+	}
+	return nil, err
+}
+
 // AddRemoteFile adds a remote file. Unlike regular files, remote files must be explicitly shared.
 // For more details see the AddRemoteFileContext documentation.
 func (api *Client) AddRemoteFile(params RemoteFileParameters) (*RemoteFile, error) {
 	return api.AddRemoteFileContext(context.Background(), params)
 }
 
-// AddRemoteFileContext adds a remote file and setting a custom context
+// AddRemoteFileContext adds a remote file and setting a custom context.
+//
+// If Slack accepts the call before the preview image is fully uploaded, it returns
+// both the remote file and an [IncompleteUploadError].
+//
 // Slack API docs: https://api.slack.com/methods/files.remote.add
 func (api *Client) AddRemoteFileContext(ctx context.Context, params RemoteFileParameters) (remotefile *RemoteFile, err error) {
 	if params.ExternalID == "" || params.ExternalURL == "" || params.Title == "" {
@@ -142,11 +159,7 @@ func (api *Client) AddRemoteFileContext(ctx context.Context, params RemoteFilePa
 		response, err = api.remoteFileRequest(ctx, "files.remote.add", values)
 	}
 
-	if err != nil {
-		return nil, err
-	}
-
-	return &response.RemoteFile, response.Err()
+	return response.uploadResult(err)
 }
 
 // ListRemoteFiles retrieves one page of remote files.
@@ -258,6 +271,10 @@ func (api *Client) UpdateRemoteFile(fileID string, params RemoteFileParameters) 
 }
 
 // UpdateRemoteFileContext updates a remote file with a custom context.
+//
+// If Slack accepts the call before the preview image is fully uploaded, it returns
+// both the remote file and an [IncompleteUploadError].
+//
 // Slack API docs: https://api.slack.com/methods/files.remote.update
 func (api *Client) UpdateRemoteFileContext(ctx context.Context, fileID string, params RemoteFileParameters) (remotefile *RemoteFile, err error) {
 	response := &remoteFileResponseFull{}
@@ -291,11 +308,7 @@ func (api *Client) UpdateRemoteFileContext(ctx context.Context, fileID string, p
 		response, err = api.remoteFileRequest(ctx, "files.remote.update", values)
 	}
 
-	if err != nil {
-		return nil, err
-	}
-
-	return &response.RemoteFile, response.Err()
+	return response.uploadResult(err)
 }
 
 // RemoveRemoteFile removes a remote file.

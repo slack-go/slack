@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
@@ -185,6 +188,96 @@ func TestUploadToURLRequiresSource(t *testing.T) {
 
 	require.ErrorContains(t, err, "upload source")
 	require.Empty(t, client.requests)
+}
+
+func TestUploadToURLNilContext(t *testing.T) {
+	var ctx context.Context
+	err := New("test-token").UploadToURL(ctx, UploadToURLParameters{
+		UploadURL: "https://files.slack.com/upload",
+		Filename:  "file.txt",
+		Content:   "contents",
+	})
+	require.EqualError(t, err, "net/http: nil Context")
+}
+
+func TestUploadToURLPreservesReaderError(t *testing.T) {
+	for _, http2 := range []bool{false, true} {
+		t.Run(fmt.Sprintf("http2=%t", http2), func(t *testing.T) {
+			server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+			}))
+			server.EnableHTTP2 = http2
+			server.StartTLS()
+			defer server.Close()
+
+			api := New("test-token", OptionAPIURL(server.URL+"/"), OptionHTTPClient(server.Client()))
+			err := api.UploadToURL(t.Context(), UploadToURLParameters{
+				UploadURL: server.URL + "/upload",
+				Filename:  "file.txt",
+				Reader:    io.MultiReader(strings.NewReader("partial"), iotest.ErrReader(io.ErrUnexpectedEOF)),
+			})
+			require.Same(t, io.ErrUnexpectedEOF, err)
+		})
+	}
+}
+
+func TestUploadToURLPreservesTransportError(t *testing.T) {
+	// The transport can fail independently with the same cause as the reader.
+	transportErr := &url.Error{Op: "Post", URL: "https://files.slack.com/upload", Err: io.ErrUnexpectedEOF}
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		_, _ = io.Copy(io.Discard, req.Body)
+		return nil, transportErr
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	err := api.UploadToURL(t.Context(), UploadToURLParameters{
+		UploadURL: transportErr.URL,
+		Filename:  "file.txt",
+		Reader:    iotest.ErrReader(io.ErrUnexpectedEOF),
+	})
+	require.Same(t, transportErr, err)
+}
+
+func TestUploadToURLPreservesJoinedErrors(t *testing.T) {
+	upload := func(transportErr error) error {
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			_, readErr := io.Copy(io.Discard, req.Body)
+			return nil, errors.Join(transportErr, readErr, req.Body.Close())
+		})
+		api := New("test-token", OptionHTTPClient(client))
+		return api.UploadToURL(t.Context(), UploadToURLParameters{
+			UploadURL: "https://files.slack.com/upload",
+			Filename:  "file.txt",
+			Reader:    iotest.ErrReader(io.ErrUnexpectedEOF),
+		})
+	}
+
+	t.Run("reader only", func(t *testing.T) {
+		require.Same(t, io.ErrUnexpectedEOF, upload(nil))
+	})
+	t.Run("reader and transport", func(t *testing.T) {
+		err := upload(context.DeadlineExceeded)
+		require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+	})
+}
+
+func TestUploadToURLNonComparableReaderError(t *testing.T) {
+	// The HTTP/1.1 transport compares errors while writing the request body.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+	}))
+	defer server.Close()
+
+	api := New("test-token", OptionAPIURL(server.URL+"/"), OptionHTTPClient(server.Client()))
+	sourceErr := SlackErrorResponse{Err: "source failed", ErrorMessages: []string{"read failed"}}
+	err := api.UploadToURL(t.Context(), UploadToURLParameters{
+		UploadURL: server.URL + "/upload",
+		Filename:  "file.txt",
+		Reader:    iotest.ErrReader(sourceErr),
+	})
+
+	require.Exactly(t, sourceErr, err)
 }
 
 func TestGetFileSendsNoBody(t *testing.T) {
@@ -362,6 +455,10 @@ func uploadURLHandler(rw http.ResponseWriter, r *http.Request) {
 }
 
 func urlFileUploadHandler(rw http.ResponseWriter, r *http.Request) {
+	if _, err := io.Copy(io.Discard, r.Body); err != nil {
+		http.Error(rw, err.Error(), http.StatusBadRequest)
+		return
+	}
 	rw.Header().Set("Content-Type", "text")
 	rw.Write([]byte("Ok: 200, file uploaded"))
 }
@@ -377,6 +474,112 @@ func completeURLUpload(rw http.ResponseWriter, r *http.Request) {
 		},
 		SlackResponse: SlackResponse{Ok: true}})
 	rw.Write(response)
+}
+
+func TestUploadFileContextRejectsFailedResponse(t *testing.T) {
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		if _, err := io.Copy(io.Discard, req.Body); err != nil {
+			return nil, err
+		}
+		var body io.Reader
+		switch req.URL.Path {
+		case "/api/files.getUploadURLExternal":
+			body = strings.NewReader(`{"ok":true,"upload_url":"https://files.slack.com/upload","file_id":"F1"}`)
+		case "/upload":
+			body = iotest.ErrReader(io.ErrUnexpectedEOF)
+		default:
+			t.Fatalf("unexpected request after failed upload: %s", req.URL.Path)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	_, err := api.UploadFileContext(t.Context(), UploadFileParameters{
+		Filename: "file.txt", Content: "x", FileSize: 1,
+	})
+	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
+}
+
+func TestUploadFileContextClosesUploadBeforeCompletion(t *testing.T) {
+	closed := make(chan struct{})
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		if req.URL.Path == "/upload" {
+			parts, err := req.MultipartReader()
+			require.NoError(t, err)
+			part, err := parts.NextPart()
+			require.NoError(t, err)
+			require.Equal(t, "file", part.FormName())
+			require.Equal(t, "file.txt", part.FileName())
+			data, err := io.ReadAll(part)
+			require.NoError(t, err)
+			require.Equal(t, "contents", string(data))
+			_, err = parts.NextPart()
+			require.ErrorIs(t, err, io.EOF)
+			release := make(chan struct{})
+			close(release)
+			return &http.Response{StatusCode: http.StatusOK, Body: &stalledUploadResponse{release: release, closed: closed}}, nil
+		}
+		_, _ = io.Copy(io.Discard, req.Body)
+		var reply string
+		switch req.URL.Path {
+		case "/api/files.getUploadURLExternal":
+			reply = `{"ok":true,"upload_url":"https://files.slack.com/upload","file_id":"F1"}`
+		case "/api/files.completeUploadExternal":
+			select {
+			case <-closed:
+			default:
+				t.Error("completed the upload before closing its response")
+			}
+			reply = `{"ok":true,"files":[{"id":"F1"}]}`
+		default:
+			t.Fatalf("unexpected request %s", req.URL.Path)
+		}
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(reply))}, nil
+	})
+	api := New("token", OptionHTTPClient(client))
+	file, err := api.UploadFileContext(t.Context(), UploadFileParameters{
+		Filename: "file.txt", FileSize: 8, Content: "contents",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "F1", file.ID)
+}
+
+func TestUploadFileContextRejectsEarlyResponse(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/files.getUploadURLExternal", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"ok":true,"upload_url":%q,"file_id":"F1"}`, "https://"+r.Host+"/upload")
+	})
+	mux.HandleFunc("/upload", func(w http.ResponseWriter, r *http.Request) {
+		// Acknowledge the multipart header before any file data is available.
+		if _, err := io.CopyN(io.Discard, r.Body, 1); err != nil {
+			t.Error(err)
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+	mux.HandleFunc("/files.completeUploadExternal", func(w http.ResponseWriter, r *http.Request) {
+		t.Error("completed an unfinished upload")
+		completeURLUpload(w, r)
+	})
+	server := httptest.NewUnstartedServer(mux)
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+
+	source, writer := io.Pipe()
+	defer writer.Close()
+	api := New("test-token", OptionHTTPClient(server.Client()), OptionAPIURL(server.URL+"/"))
+	result := make(chan error, 1)
+	go func() {
+		_, err := api.UploadFileContext(t.Context(), UploadFileParameters{Filename: "a.txt", FileSize: 1, Reader: source})
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		require.ErrorContains(t, err, "UploadToURL")
+	case <-time.After(5 * time.Second):
+		t.Fatal("upload did not return while its file reader was blocked")
+	}
 }
 
 func TestUploadFile(t *testing.T) {

@@ -1,15 +1,18 @@
 package slack
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -347,5 +350,132 @@ func TestUpdateRemoteFileWithPreviewImageReader(t *testing.T) {
 	}
 	if _, err := api.UpdateRemoteFile("fileID", params); err != nil {
 		t.Errorf("Unexpected error: %s", err)
+	}
+}
+
+func TestRemoteFileCanceledWithPreviousUploadError(t *testing.T) {
+	previous := &IncompleteUploadError{Err: io.ErrUnexpectedEOF}
+	ctx, cancel := context.WithCancelCause(t.Context())
+	cancel(previous)
+	api := New("test-token")
+	params := RemoteFileParameters{
+		ExternalID:  "external",
+		ExternalURL: "https://example.com/file",
+		Title:       "title",
+	}
+	check := func(file *RemoteFile, err error) {
+		t.Helper()
+		require.ErrorIs(t, err, previous)
+		require.Nil(t, file)
+	}
+	check(api.AddRemoteFileContext(ctx, params))
+	check(api.UpdateRemoteFileContext(ctx, "F1", params))
+	params.PreviewImageReader = strings.NewReader("preview")
+	check(api.AddRemoteFileContext(ctx, params))
+	check(api.UpdateRemoteFileContext(ctx, "F1", params))
+}
+
+func TestRemoteFileInvalidResponseWithPreviousUploadError(t *testing.T) {
+	previous := &IncompleteUploadError{Err: io.ErrUnexpectedEOF}
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		_, _ = io.Copy(io.Discard, req.Body)
+		// The decoder sets OK before it encounters the invalid file ID.
+		body := strings.NewReader(`{"ok":true,"file":{"id":42}}`)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	file, err := api.UpdateRemoteFile("F1", RemoteFileParameters{
+		PreviewImageReader: iotest.ErrReader(previous),
+	})
+	require.ErrorIs(t, err, previous)
+	require.ErrorAs(t, err, new(*json.UnmarshalTypeError))
+	require.Nil(t, file)
+}
+
+func TestRemoteFileReturnedWithIncompletePreview(t *testing.T) {
+	client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+		defer req.Body.Close()
+		if _, err := io.CopyN(io.Discard, req.Body, 1); err != nil {
+			return nil, err
+		}
+		body := strings.NewReader(`{"ok":true,"file":{"id":"F1"}}`)
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(body)}, nil
+	})
+	api := New("test-token", OptionHTTPClient(client))
+	params := RemoteFileParameters{
+		ExternalID:         "external",
+		ExternalURL:        "https://example.com/file",
+		Title:              "title",
+		PreviewImageReader: strings.NewReader("preview"),
+	}
+	check := func(file *RemoteFile, err error) {
+		t.Helper()
+		if _, ok := errors.AsType[*IncompleteUploadError](err); !ok {
+			t.Fatalf("got %v, want IncompleteUploadError", err)
+		}
+		if file == nil || file.ID != "F1" {
+			t.Fatalf("got file %+v, want F1", file)
+		}
+	}
+	check(api.AddRemoteFile(params))
+	check(api.UpdateRemoteFile("F1", params))
+}
+
+func TestRemoteFileRejectedOrInvalidPreviewResponse(t *testing.T) {
+	readErr := errors.New("response interrupted")
+	success := `{"ok":true,"file":{"id":"F1"}}`
+	for _, tt := range []struct {
+		name string
+		body string
+		err  error
+	}{
+		{"Slack rejection", `{"ok":false,"error":"bad_format"}`, nil},
+		{"invalid suffix", success + "!", nil},
+		{"second JSON value", success + `{"ok":false}`, nil},
+		{"last read failed", success, readErr},
+		{"closed with final bytes", success, net.ErrClosed},
+		{"closed before stop", success, net.ErrClosed},
+		{"next read failed", success, readErr},
+		{"split invalid suffix", success, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+				t.Cleanup(func() { _ = req.Body.Close() })
+				_, _ = io.CopyN(io.Discard, req.Body, 1)
+				if tt.name == "closed before stop" {
+					_ = req.Body.Close()
+				}
+				var r io.Reader = strings.NewReader(tt.body)
+				switch tt.name {
+				case "split invalid suffix":
+					r = io.MultiReader(r, strings.NewReader("!"))
+				case "next read failed", "closed before stop":
+					r = io.MultiReader(r, iotest.ErrReader(tt.err))
+				case "last read failed", "closed with final bytes":
+					r = iotest.DataErrReader(io.MultiReader(r, iotest.ErrReader(tt.err)))
+				}
+				return &http.Response{StatusCode: http.StatusOK, ProtoMajor: 1, Body: io.NopCloser(r)}, nil
+			})
+			api := New("token", OptionHTTPClient(client))
+			params := RemoteFileParameters{ExternalID: "E1", ExternalURL: "https://example.test", Title: "title", PreviewImageReader: strings.NewReader("preview")}
+			check := func(file *RemoteFile, err error) {
+				t.Helper()
+				require.Error(t, err)
+				assert.Nil(t, file)
+				var incomplete *IncompleteUploadError
+				assert.NotErrorAs(t, err, &incomplete)
+				if tt.err != nil {
+					require.ErrorIs(t, err, tt.err)
+				}
+				if tt.name == "Slack rejection" {
+					var rejection SlackErrorResponse
+					require.ErrorAs(t, err, &rejection)
+					assert.Equal(t, "bad_format", rejection.Err)
+				}
+			}
+			check(api.AddRemoteFile(params))
+			check(api.UpdateRemoteFile("F1", params))
+		})
 	}
 }
