@@ -95,6 +95,30 @@ func TestHuddleRoomUnmarshal(t *testing.T) {
 	assert.False(t, pe.ScreenshareOn)
 }
 
+func TestHuddleRecordingUnmarshal(t *testing.T) {
+	// Shape of room.recording in huddle_thread messages, as in the Java and Node SDK response samples.
+	jsonData := []byte(`{
+		"transcript": true,
+		"summary": true,
+		"notetaking": true,
+		"summary_status": "processing",
+		"can_record_summary": "available"
+	}`)
+
+	var rec HuddleRecording
+	require.NoError(t, json.Unmarshal(jsonData, &rec))
+
+	assert.True(t, rec.Transcript)
+	assert.True(t, rec.Summary)
+	assert.True(t, rec.NoteTaking)
+	assert.Equal(t, "processing", rec.SummaryStatus)
+	assert.Equal(t, "available", rec.CanRecordSummary)
+
+	out, err := json.Marshal(rec)
+	require.NoError(t, err)
+	assert.Contains(t, string(out), `"notetaking":true`)
+}
+
 func TestHuddleRoomWithActiveParticipants(t *testing.T) {
 	jsonData := []byte(`{
 		"id": "R123",

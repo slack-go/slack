@@ -142,27 +142,6 @@ func nowAsJSONTime() slack.JSONTime {
 	return slack.JSONTime(time.Now().Unix())
 }
 
-func defaultBotInfoJSON(ctx context.Context) string {
-	botid := BotIDFromContext(ctx)
-	botname := BotNameFromContext(ctx)
-	return fmt.Sprintf(`
-		{
-			"ok":true,
-			"bot":{
-					"id": "%s",
-					"app_id": "A4H1JB4AZ",
-					"deleted": false,
-					"name": "%s",
-					"icons": {
-						"image_36": "https://localhost.localdomain/img36.png",
-						"image_48": "https://localhost.localdomain/img48.png",
-						"image_72": "https://localhost.localdomain/img72.png"
-					}
-				}
-		}
-		`, botid, botname)
-}
-
 func defaultAppsConnectionsJSON(ctx context.Context) string {
 	url := ServerWSFromContext(ctx)
 	return fmt.Sprintf(`

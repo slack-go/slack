@@ -443,9 +443,48 @@ func TestLinkSharedComposerEvent(t *testing.T) {
 				]
 			}
 	`)
-	err := json.Unmarshal(rawE, &LinkSharedEvent{})
-	if err != nil {
-		t.Error(err)
+	payload := fmt.Sprintf(`{"type":"event_callback","event":%s}`, rawE)
+	parsed, err := ParseEvent([]byte(payload), OptionNoVerifyToken())
+	require.NoError(t, err)
+	event, ok := parsed.InnerEvent.Data.(*LinkSharedEvent)
+	require.True(t, ok)
+	require.Equal(t, "COMPOSER", event.Channel)
+	require.Equal(t, "composer", event.Source)
+	require.NotEmpty(t, event.UnfurlID)
+	require.Equal(t, event.MessageTimeStamp, event.UnfurlID)
+	require.NotNil(t, event.IsBotUserMember)
+	require.True(t, *event.IsBotUserMember)
+	require.Nil(t, event.IsUnfurlRefresh)
+}
+
+func TestLinkSharedEventUnfurl(t *testing.T) {
+	for _, refresh := range []bool{true, false} {
+		inner := fmt.Sprintf(`{
+			"type": "link_shared",
+			"channel": "C123ABC456",
+			"user": "U123ABC456",
+			"ts": "123456789.987501",
+			"message_ts": "123456789.987501",
+			"thread_ts": "123456621.1855",
+			"event_ts": "123456789.987502",
+			"links": [{"domain":"example.com","url":"https://example.com/12345"}],
+			"unfurl_id": "C123ABC456.123456789.987501.abcdef",
+			"source": "conversations_history",
+			"is_unfurl_refresh": %t,
+			"is_bot_user_member": false,
+			"user_locale": "en-US"
+		}`, refresh)
+		payload := fmt.Sprintf(`{"type":"event_callback","event":%s}`, inner)
+		parsed, err := ParseEvent([]byte(payload), OptionNoVerifyToken())
+		require.NoError(t, err)
+		event, ok := parsed.InnerEvent.Data.(*LinkSharedEvent)
+		require.True(t, ok)
+		require.NotNil(t, event.IsUnfurlRefresh)
+		require.Equal(t, refresh, *event.IsUnfurlRefresh)
+		require.Equal(t, "en-US", event.UserLocale)
+		encoded, err := json.Marshal(event)
+		require.NoError(t, err)
+		require.JSONEq(t, inner, string(encoded))
 	}
 }
 

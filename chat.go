@@ -348,13 +348,8 @@ func applyMsgOptions(token, channel, apiurl string, options ...MsgOption) (sendC
 	}
 	config.setAPIMethod(chatPostMessage)
 
-	for _, opt := range options {
-		if err := opt(&config); err != nil {
-			return config, err
-		}
-	}
-
-	return config, nil
+	err := MsgOptionCompose(options...)(&config)
+	return config, err
 }
 
 type sendMode string
@@ -551,15 +546,15 @@ func MsgOptionUnfurl(timestamp string, unfurls map[string]Attachment) MsgOption 
 // Use instead of channel+ts when Slack provides unfurl_id in the link_shared event.
 // unfurls may be nil; the API expects a JSON object so nil is sent as {}.
 func MsgOptionUnfurlByID(unfurlID, source string, unfurls map[string]Attachment) MsgOption {
+	if unfurls == nil {
+		unfurls = make(map[string]Attachment)
+	}
 	return func(config *sendConfig) error {
 		config.setAPIMethod(chatUnfurl)
 		config.values.Del("channel")
 		config.values.Del("ts")
 		config.values.Set("unfurl_id", unfurlID)
 		config.values.Set("source", source)
-		if unfurls == nil {
-			unfurls = make(map[string]Attachment)
-		}
 		unfurlsStr, err := json.Marshal(unfurls)
 		if err == nil {
 			config.values.Set("unfurls", string(unfurlsStr))
@@ -789,10 +784,13 @@ func MsgOptionBroadcast() MsgOption {
 	}
 }
 
-// MsgOptionCompose combines multiple options into a single option.
+// MsgOptionCompose combines multiple options into a single option, skipping nil options.
 func MsgOptionCompose(options ...MsgOption) MsgOption {
 	return func(config *sendConfig) error {
 		for _, opt := range options {
+			if opt == nil {
+				continue
+			}
 			if err := opt(config); err != nil {
 				return err
 			}

@@ -23,6 +23,26 @@ func (h *viewsHandler) handler(w http.ResponseWriter, r *http.Request) {
 	w.Write([]byte(h.rawResponse))
 }
 
+func TestValidateUniqueBlockID(t *testing.T) {
+	input := InputBlock{BlockID: "name"}
+	for _, tt := range []struct {
+		name   string
+		blocks []Block
+		valid  bool
+	}{
+		{"duplicate values", []Block{input, input}, false},
+		{"mixed duplicates", []Block{input, &input}, false},
+		{"distinct IDs", []Block{input, &InputBlock{BlockID: "email"}}, true},
+		{"empty IDs", []Block{InputBlock{}, &InputBlock{}}, true},
+		{"nil input", []Block{(*InputBlock)(nil), input}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			view := ModalViewRequest{Blocks: Blocks{BlockSet: tt.blocks}}
+			assert.Equal(t, tt.valid, ValidateUniqueBlockID(view))
+		})
+	}
+}
+
 func TestSlack_OpenView(t *testing.T) {
 	once.Do(startServer)
 	api := New("testing-token", OptionAPIURL("http://"+serverAddr+"/"))

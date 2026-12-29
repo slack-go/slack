@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-test/deep"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -192,6 +191,14 @@ func TestValidateTextBlockObject(t *testing.T) {
 			expected: nil,
 		},
 		{
+			input:    TextBlockObject{Type: PlainTextType, Text: "testText", Verbatim: true},
+			expected: errors.New("verbatim cannot be set for plain_text type"),
+		},
+		{
+			input:    TextBlockObject{Type: MarkdownType, Text: "testText", Verbatim: true},
+			expected: nil,
+		},
+		{
 			input: TextBlockObject{
 				Type:     "invalid",
 				Text:     "testText",
@@ -350,8 +357,6 @@ func TestTextBlockObject_UnmarshalJSON(t *testing.T) {
 		if tc.err != nil {
 			t.Errorf("expected to raise an error %v", tc.err)
 		}
-		if diff := deep.Equal(actual, tc.expected); diff != nil {
-			t.Errorf("actual value does not match expected one\n%s", diff)
-		}
+		assert.Equal(t, tc.expected, actual)
 	}
 }

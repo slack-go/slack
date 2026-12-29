@@ -5,7 +5,36 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
+
+func TestAdminConversationsLookupMaxMemberCount(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		options []AdminConversationsLookupOption
+		want    string
+	}{
+		{name: "omitted"},
+		{name: "zero", options: []AdminConversationsLookupOption{AdminConversationsLookupOptionMaxMemberCount(0)}, want: "0"},
+		{name: "positive", options: []AdminConversationsLookupOption{AdminConversationsLookupOptionMaxMemberCount(2)}, want: "2"},
+		{name: "negative", options: []AdminConversationsLookupOption{AdminConversationsLookupOptionMaxMemberCount(-1)}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			client := handlerTestClient(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "/api/admin.conversations.lookup", r.URL.Path)
+				assert.NoError(t, r.ParseForm())
+				assert.Equal(t, tt.want != "", r.PostForm.Has("max_member_count"))
+				assert.Equal(t, tt.want, r.PostForm.Get("max_member_count"))
+				_, _ = w.Write([]byte(`{"ok":true,"channels":[]}`))
+			})
+			api := New("testing-token", OptionHTTPClient(client))
+			_, _, err := api.AdminConversationsLookup(t.Context(), []string{"T123"}, 1700000000, tt.options...)
+			require.NoError(t, err)
+		})
+	}
+}
 
 func TestAdminConversationsInvite(t *testing.T) {
 	http.DefaultServeMux = new(http.ServeMux)

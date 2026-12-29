@@ -125,15 +125,16 @@ type SlackResponse struct {
 }
 
 // Warn returns warning information from the API response, or nil if there
-// are no warnings.
+// are no warnings. Codes is empty when only response_metadata contains warnings.
 func (t SlackResponse) Warn() *Warning {
 	if t.Warning == "" && len(t.ResponseMetadata.Warnings) == 0 {
 		return nil
 	}
-	return &Warning{
-		Codes:    strings.Split(t.Warning, ","),
-		Warnings: t.ResponseMetadata.Warnings,
+	w := &Warning{Warnings: t.ResponseMetadata.Warnings}
+	if t.Warning != "" {
+		w.Codes = strings.Split(t.Warning, ",")
 	}
+	return w
 }
 
 // warner is satisfied by any response type that can report warnings.
@@ -195,23 +196,20 @@ func (s *KickUserFromConversationSlackResponse) UnmarshalJSON(data []byte) error
 		return err
 	}
 
-	// Handle the errors field
-	if len(aux.ErrorsRaw) > 0 {
-		// Check if it's an empty object by looking for just "{}"
-		trimmed := bytes.TrimSpace(aux.ErrorsRaw)
-		if bytes.Equal(trimmed, []byte("{}")) {
-			// Empty object, leave errors as nil/empty slice
-			s.Errors = nil
-		} else {
-			// Try to unmarshal as array of errors
-			var errors []SlackResponseErrors
-			if err := json.Unmarshal(aux.ErrorsRaw, &errors); err != nil {
-				return err
-			}
-			s.Errors = errors
-		}
+	raw := aux.ErrorsRaw
+	if len(raw) == 0 {
+		return nil
 	}
-
+	// Slack sometimes returns an empty object instead of an array.
+	if raw[0] == '{' && bytes.Equal(bytes.TrimSpace(raw[1:]), []byte("}")) {
+		s.Errors = nil
+		return nil
+	}
+	var errs []SlackResponseErrors
+	if err := json.Unmarshal(raw, &errs); err != nil {
+		return err
+	}
+	s.Errors = errs
 	return nil
 }
 

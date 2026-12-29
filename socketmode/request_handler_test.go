@@ -50,3 +50,43 @@ func TestRunRequestHandlerContinuesAfterMalformedCallback(t *testing.T) {
 		})
 	}
 }
+
+func TestRunRequestHandlerKeepsEnvelopeOfUndecodablePayload(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		message string
+		cause   string
+	}{
+		{
+			name:    "unmapped inner event",
+			message: `{"type":"events_api","envelope_id":"event-envelope","payload":{"type":"event_callback","event":{"type":"not_a_known_event"}}}`,
+			cause:   "inner Event does not exist",
+		},
+		{
+			name:    "malformed slash command",
+			message: `{"type":"slash_commands","envelope_id":"command-envelope","accepts_response_payload":true,"payload":{"command":"/hello","is_enterprise_install":1}}`,
+			cause:   "is_enterprise_install",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client := New(slack.New("test-token"))
+			messages := make(chan json.RawMessage, 1)
+			messages <- json.RawMessage(test.message)
+			close(messages)
+
+			require.NoError(t, client.runRequestHandler(context.Background(), messages))
+			require.Len(t, client.Events, 1)
+
+			event := <-client.Events
+			require.Equal(t, EventTypeErrorBadMessage, event.Type)
+			badMessage, ok := event.Data.(*ErrorBadMessage)
+			require.True(t, ok, "expected *ErrorBadMessage, got %T", event.Data)
+			require.ErrorContains(t, badMessage.Cause, test.cause)
+
+			var envelope Request
+			require.NoError(t, json.Unmarshal([]byte(test.message), &envelope))
+			require.NotNil(t, event.Request, "the envelope is needed to acknowledge the request")
+			require.Equal(t, envelope, *event.Request)
+		})
+	}
+}
