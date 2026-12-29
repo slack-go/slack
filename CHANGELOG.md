@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > New fields in `slackevents.LinkSharedEvent` break unkeyed struct literals.
 > Use named fields, for example `slackevents.LinkSharedEvent{Type: "link_shared"}`.
 >
+> `slackevents.StarAddedEvent.Item` and `slackevents.StarRemovedEvent.Item` are now
+> `slackevents.Item` instead of an empty struct.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -187,6 +190,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [`link_shared`](https://docs.slack.dev/reference/events/link_shared/).
   Use keyed literals when constructing events. The two flags are pointers so callers
   can distinguish an omitted field from `false`.
+- **Breaking:** `slackevents.StarAddedEvent.Item` and `slackevents.StarRemovedEvent.Item`
+  are now `slackevents.Item` instead of an empty struct, so handlers can read what was
+  starred. The item was dropped from every
+  [`star_added`](https://docs.slack.dev/reference/events/star_added/) and
+  [`star_removed`](https://docs.slack.dev/reference/events/star_removed/) event. Only code
+  that sets `Item` or assigns it to a `struct{}` stops compiling; use `slackevents.Item`.
 - GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
   no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
   arguments go in the query string.
