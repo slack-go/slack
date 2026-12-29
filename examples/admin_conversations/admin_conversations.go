@@ -287,7 +287,7 @@ func testGetConversationPrefs(reader *bufio.Reader) {
 		fmt.Printf("  Can thread: types=%v\n", prefs.CanThread.Type)
 	}
 	if prefs.CanHuddle != nil {
-		fmt.Printf("  Can huddle: types=%v\n", prefs.CanHuddle.Type)
+		fmt.Printf("  Can huddle: %t\n", prefs.CanHuddle.Enabled)
 	}
 }
 

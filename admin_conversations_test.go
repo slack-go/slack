@@ -281,6 +281,31 @@ func TestAdminConversationsGetConversationPrefs(t *testing.T) {
 	}
 }
 
+func TestAdminConversationsConversationPrefsRoundTrip(t *testing.T) {
+	const prefsJSON = `{"who_can_post":{"type":["admin"],"user":["U123"]},"can_thread":{"type":["ra"]},"can_huddle":{"enabled":true},"enable_at_here":{"enabled":false},"enable_at_channel":{"enabled":false}}`
+
+	var sent string
+	client := handlerTestClient(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/admin.conversations.setConversationPrefs" {
+			sent = r.FormValue("prefs")
+			_, _ = w.Write([]byte(`{"ok":true}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true,"prefs":` + prefsJSON + `}`))
+	})
+	api := New("testing-token", OptionHTTPClient(client))
+
+	prefs, err := api.AdminConversationsGetConversationPrefs(t.Context(), "C123")
+	require.NoError(t, err)
+
+	err = api.AdminConversationsSetConversationPrefs(t.Context(), AdminConversationsSetConversationPrefsParams{
+		ChannelID: "C123",
+		Prefs:     *prefs,
+	})
+	require.NoError(t, err)
+	assert.JSONEq(t, prefsJSON, sent)
+}
+
 func TestAdminConversationsSetCustomRetention(t *testing.T) {
 	http.DefaultServeMux = new(http.ServeMux)
 	http.HandleFunc("/admin.conversations.setCustomRetention", mockAdminRetentionHandler(t))

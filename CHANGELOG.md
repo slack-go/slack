@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > New fields in `slackevents.LinkSharedEvent` break unkeyed struct literals.
 > Use named fields, for example `slackevents.LinkSharedEvent{Type: "link_shared"}`.
 >
+> `slack.AdminConversationPrefs.CanHuddle` is now `*slack.AdminConversationPrefEnabled`.
+>
 > See the **Breaking** entries under Changed for migration steps.
 
 ### Security
@@ -161,6 +163,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `resp.ResponseMetadata.Cursor`, `resp.ResponseMetadata.Messages`, and
   `resp.ResponseMetadata.Warnings`. In struct literals of either type, set metadata with
   `SlackResponse: slack.SlackResponse{ResponseMetadata: slack.ResponseMetadata{Cursor: c}}`.
+- **Breaking:** `slack.AdminConversationPrefs.CanHuddle` is now
+  `*slack.AdminConversationPrefEnabled` instead of `*slack.AdminConversationPref`. Slack
+  sends `{"enabled": true}` for `can_huddle`, so the value was dropped when reading prefs
+  and could not be set. Use `CanHuddle.Enabled`; `Type` and `User` were always empty. See the
+  [Node SDK response type](https://github.com/slackapi/node-slack-sdk/blob/main/packages/web-api/src/types/response/AdminConversationsGetConversationPrefsResponse.ts).
 - **Breaking:** `ListRemoteFiles` and `ListRemoteFilesContext` return the cursor for the
   next page as a second result; it is empty after the last page. They previously
   dropped `response_metadata.next_cursor`, so callers could not get past the first page.
