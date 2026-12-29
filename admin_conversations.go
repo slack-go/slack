@@ -463,7 +463,7 @@ func (api *Client) AdminConversationsSearch(ctx context.Context, options ...Admi
 type adminConversationsLookupParams struct {
 	cursor         string
 	limit          int
-	maxMemberCount int
+	maxMemberCount *int
 }
 
 // AdminConversationsLookupOption is an option for AdminConversationsLookup.
@@ -484,9 +484,10 @@ func AdminConversationsLookupOptionLimit(limit int) AdminConversationsLookupOpti
 }
 
 // AdminConversationsLookupOptionMaxMemberCount filters to channels with at most this many members.
+// Pass zero to request only empty channels. Slack defaults to one if omitted.
 func AdminConversationsLookupOptionMaxMemberCount(maxMemberCount int) AdminConversationsLookupOption {
 	return func(params *adminConversationsLookupParams) {
-		params.maxMemberCount = maxMemberCount
+		params.maxMemberCount = &maxMemberCount
 	}
 }
 
@@ -497,8 +498,8 @@ type AdminConversationsLookupResponse struct {
 }
 
 // AdminConversationsLookup returns channels on the given team matching the specified filters.
-// For more information see the admin.conversations.lookup docs:
-// https://api.slack.com/methods/admin.conversations.lookup
+//
+// Slack API docs: https://docs.slack.dev/reference/methods/admin.conversations.lookup
 func (api *Client) AdminConversationsLookup(ctx context.Context, teamIDs []string, lastMessageActivityBefore int64, options ...AdminConversationsLookupOption) ([]string, string, error) {
 	params := adminConversationsLookupParams{}
 	for _, opt := range options {
@@ -519,8 +520,8 @@ func (api *Client) AdminConversationsLookup(ctx context.Context, teamIDs []strin
 		values.Add("limit", strconv.Itoa(params.limit))
 	}
 
-	if params.maxMemberCount > 0 {
-		values.Add("max_member_count", strconv.Itoa(params.maxMemberCount))
+	if params.maxMemberCount != nil && *params.maxMemberCount >= 0 {
+		values.Add("max_member_count", strconv.Itoa(*params.maxMemberCount))
 	}
 
 	response := &AdminConversationsLookupResponse{}

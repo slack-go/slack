@@ -388,10 +388,18 @@ func (smc *Client) runRequestHandler(ctx context.Context, websocket chan json.Ra
 			// listen for incoming messages that need to be parsed
 			evt, err := smc.parseEvent(message)
 			if err != nil {
-				smc.sendEvent(ctx, newEvent(EventTypeErrorBadMessage, &ErrorBadMessage{
+				badMessage := newEvent(EventTypeErrorBadMessage, &ErrorBadMessage{
 					Cause:   err,
 					Message: message,
-				}))
+				})
+				// The envelope often decodes even when its payload does not. Keep it so
+				// the consumer can still acknowledge the request; otherwise Slack
+				// redelivers it and reports the interaction as failed.
+				var req Request
+				if json.Unmarshal(message, &req) == nil {
+					badMessage.Request = &req
+				}
+				smc.sendEvent(ctx, badMessage)
 			} else if evt != nil {
 				if evt.Type == EventTypeDisconnect {
 					// We treat the `disconnect` request from Slack as an error internally,

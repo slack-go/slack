@@ -6,17 +6,25 @@ type AgentSessionOriginLink struct {
 	Timestamp string `json:"ts"`
 }
 
+// AgentSessionAgentStatus is one bot’s status in a shared agent session.
+type AgentSessionAgentStatus struct {
+	AgentBotUserID string `json:"agent_bot_user_id,omitempty"`
+	Status         string `json:"status,omitempty"`
+}
+
 // AgentSessionProperties contains session metadata returned in channel.properties.
 //
 // Slack API docs: https://docs.slack.dev/ai/slack-code/code-channel-properties/
 type AgentSessionProperties struct {
-	Status                 string                  `json:"status,omitempty"`
-	Title                  string                  `json:"title,omitempty"`
-	AgentBotUserIDs        []string                `json:"agent_bot_user_ids,omitempty"`
-	EncodedAgentBotUserIDs []string                `json:"encoded_agent_bot_user_ids,omitempty"`
-	OriginLink             *AgentSessionOriginLink `json:"origin_link,omitempty"`
+	AgentStatuses              []AgentSessionAgentStatus `json:"agent_statuses,omitzero"`
+	DateStatusProcessingExpire *int64                    `json:"date_status_processing_expire,omitempty"`
+	Status                     string                    `json:"status,omitempty"`
+	Title                      string                    `json:"title,omitempty"`
+	AgentBotUserIDs            []string                  `json:"agent_bot_user_ids,omitempty"`
+	EncodedAgentBotUserIDs     []string                  `json:"encoded_agent_bot_user_ids,omitempty"`
+	OriginLink                 *AgentSessionOriginLink   `json:"origin_link,omitempty"`
 	// EncodedInitiatorUserID has been observed in live conversations.info
-	// responses and is not currently described in the reference or Node types.
+	// responses and is present in the Node SDK response types.
 	EncodedInitiatorUserID string `json:"encoded_initiator_user_id,omitempty"`
 }
 

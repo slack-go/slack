@@ -1057,6 +1057,27 @@ func TestGetConversationHistory(t *testing.T) {
 	}
 }
 
+func TestGetConversationHistoryMessageAppID(t *testing.T) {
+	api := New(validToken, OptionHTTPClient(handlerTestClient(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "/api/conversations.history", r.URL.Path)
+		fmt.Fprint(w, `{"ok":true,"messages":[
+			{"type":"message","user":"U123","app_id":"A123","text":"Sent by an app"},
+			{"type":"message","user":"U123","text":"Sent by the same user"}
+		]}`)
+	})))
+
+	history, err := api.GetConversationHistory(&GetConversationHistoryParameters{ChannelID: "C123"})
+	require.NoError(t, err)
+	require.Len(t, history.Messages, 2)
+	assert.Equal(t, "A123", history.Messages[0].AppID)
+	encoded, err := json.Marshal(history.Messages)
+	require.NoError(t, err)
+	var messages []map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(encoded, &messages))
+	assert.JSONEq(t, `"A123"`, string(messages[0]["app_id"]))
+	assert.NotContains(t, messages[1], "app_id")
+}
+
 func TestGetConversationHistoryTimeWindow(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/conversations.history", r.URL.Path)

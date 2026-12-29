@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > `slack.FunctionCompleteSuccessRequest.Outputs` is now `map[string]any`. Calls that
 > only use `FunctionCompleteSuccessRequestOptionOutput` still compile.
 >
+> New fields in `slackevents.LinkSharedEvent` break unkeyed struct literals.
+> Use named fields, for example `slackevents.LinkSharedEvent{Type: "link_shared"}`.
+>
 > `slackevents.SharedChannelInviteRequestedEvent` drops its flat channel fields and
 > `EventType` for `Type` and `Channel`, and its `Actor` is now a
 > `*slackevents.SlackEventUser`. The `slackevents.Actor` type is removed.
@@ -47,6 +50,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add `WorkObjectEntity.IsRefreshable` for the `is_refreshable` key on Work Object
+  entities sent through `chat.postMessage` and `chat.unfurl`. Set it to false to hide the
+  refresh button and stop Slack refreshing the entity automatically. It's a `*bool` because
+  Slack refreshes when the key is missing: leave it nil for Slack's default. The
+  [Work Objects implementation guide](https://docs.slack.dev/messaging/work-objects-implementation)
+  documents the key, but the `chat.unfurl` and `chat.postMessage` references don't list it yet.
 - Block Kit: Add the `condition` block through `ConditionBlock`, which renders the
   first case whose conditions match the viewer's Slack client (`desktop`, `ios` or
   `android`), or its default. Slack doesn't document this block yet; its shape matches
@@ -193,6 +202,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   options, no longer compiles; use `map[string]any`, or set outputs with
   `FunctionCompleteSuccessRequestOptionOutput` or
   `FunctionCompleteSuccessRequestOptionOutputs`.
+- **Breaking:** `slackevents.LinkSharedEvent` now preserves the unfurl ID, source,
+  refresh flag, bot membership and user locale from
+  [`link_shared`](https://docs.slack.dev/reference/events/link_shared/).
+  Use keyed literals when constructing events. The two flags are pointers so callers
+  can distinguish an omitted field from `false`.
 - GET requests (`GetPermalink`, `GetUserPrefs`, `MigrationExchange`, and `GetAuditLogs`)
   no longer send `Content-Type: application/x-www-form-urlencoded`. They have no body;
   arguments go in the query string.
@@ -207,20 +221,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Decode `UserPrefs.ExpandInlineImages` and `UserPrefs.ExpandInternalInlineImages` from
+  Slack's `expand_inline_imgs` and `expand_internal_inline_imgs` keys. They read
+  `expand_inline_images` and `expand_internal_inline_images`, which Slack does not send, so
+  they were always false. See the
+  [Node SDK rtm.start response](https://github.com/slackapi/node-slack-sdk/blob/93dcf9f26db4e7b9a2526fa24bc8f68b94ca8061/packages/web-api/src/types/response/RtmStartResponse.ts#L1614-L1615).
+- Decode `HuddleRecording.NoteTaking` from Slack's `notetaking` key. It read `note_taking`,
+  which Slack does not send, so it was always false. See the
+  [Node SDK chat.postMessage response](https://github.com/slackapi/node-slack-sdk/blob/e5add6e7a695c4c27507eb4a71e5a461aadd9a6d/packages/web-api/src/types/response/ChatPostMessageResponse.ts#L1353-L1359).
 - Send an empty outputs object instead of `null` when completing a function without outputs.
 - Serialize slacktest JSON pong replies with queued WebSocket messages to prevent concurrent writes.
+- Return the posted message in slacktest's `chat.postMessage` response so
+  `PostMessageWithResponse` can read the thread timestamp, text, blocks and attachments.
 - `EditCanvas` no longer sends an empty `document_content` for changes that leave
   `DocumentContent` unset, so `delete` changes are no longer rejected with
   `invalid_arguments`.
+- Reject `verbatim: true` on `plain_text` in `TextBlockObject.Validate`.
+  [Slack supports verbatim only for mrkdwn](https://docs.slack.dev/reference/block-kit/composition-objects/text-object/).
+- Preserve the top-level `app_id` in `Msg.AppID` when reading messages, including those
+  without a bot profile. Slack’s method reference omits this field. See the
+  [Node SDK conversation history response](https://github.com/slackapi/node-slack-sdk/blob/ae5d557fac38151aef9381080ed7c32c8cf1c219/packages/web-api/src/types/response/ConversationsHistoryResponse.ts#L27-L35).
 - Follow pagination cursors in `ListEventAuthorizations` and `ListEventAuthorizationsContext`.
-- Ignore nil options instead of panicking in `slackevents.ParseEvent`, `slackevents.ParseActionEvent` and the OAuth token functions.
+- Ignore nil options instead of panicking in `slackevents.ParseEvent`,
+  `slackevents.ParseActionEvent`, the OAuth token functions, `New`, direct and
+  composed message options, `NewSectionBlock`, `NewCallBlock`, `NewTextInput`,
+  `GetUserInfo`, `GetUsersPaginated`, `GetConversationsPaginated` and `AdminUsersList`.
 - Preserve Slack response metadata in channel API errors, including diagnostic
   messages returned by `conversations.create`.
+- Preserve scope details and response metadata in `SlackErrorResponse` from
+  `ListPins` and `ListPinsContext` without changing the error text.
 - Preserve Slack response metadata in `GetConversationReplies`, `GetConversations`,
   `GetConversationsPaginated`, `GetAllConversations`, `GetConversationsForUser`,
   `GetUsersInConversation`, `JoinConversation`, and `GetScheduledMessages`. Errors now
   keep Slack's diagnostic messages, and `OptionOnWarning` now receives
   `response_metadata.warnings`.
+- Send `max_member_count=0` when explicitly requested in `AdminConversationsLookup`.
 - Preserve Slack response metadata in responses from `users.info`, `users.list`,
   `users.lookupByEmail`, `users.getPresence`, `users.setPresence`, `users.profile.set`,
   `files.info`, `files.list`, `files.delete`, `files.comments.delete`,
@@ -231,25 +266,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writer for a closed connection no longer takes messages meant for the new one.
 - Forward HTTP error response headers to `OptionOnResponseHeaders` for Web API
   requests that use the response-header callback.
+- Leave `Warning.Codes` empty when Slack returns warnings only in `response_metadata`.
 - Invoke the configured warning and response-header callbacks for
   `conversations.create`, `conversations.info`, and `conversations.leave`.
 - Deliver warnings and response headers for chat Web API calls, multipart Web API
   uploads, and Audit Logs.
+- Fix a data race when reusing a `MsgOptionUnfurlByID` option with nil unfurls
+  across goroutines.
+- Preserve channel setup eligibility, record channel name settings, per-agent statuses,
+  and processing expiry in conversation responses. Unfurled messages in attachment
+  `message_blocks` can also carry an agent session. These fields follow the
+  [Node SDK response types](https://github.com/slackapi/node-slack-sdk/commit/6ee26861227404cecfa26dc7e090bc46ecf2359c).
+- Accept whitespace inside an empty `errors` object in `conversations.kick` responses.
 - Decode JSON-escaped digits in `JSONTime` string timestamps.
 - Replace custom fields instead of merging them when decoding into a reused
   `UserProfileCustomFields`, `User`, or `UserProfile`. Decoding two users into the same
   `User` no longer leaves the first user's fields on the second, `[]` and JSON `null`
   clear them, and a failed decode leaves them unchanged. Decoding no longer writes into
   a map passed to `SetFieldsMap` or returned earlier by `FieldsMap`.
+- Preserve the folder ID in `Bookmark.ParentID` for bookmarks returned by add, edit, and list.
 - Accept value forms of supported block elements in `NewAccessory`.
 - Return an error from `UploadToURL` when no upload source is provided.
 - Use the configured `slacktest.Server.BotID` in RTM and `bots.info` responses.
+- Escape quotes and backslashes in slacktest's `bots.info` response so
+  `GetBotInfo` returns the configured bot name and ID intact.
 - Avoid a panic in `StartSocketModeContext` when debug mode is enabled and Slack
   returns a malformed WebSocket URL.
 - Return `missing_argument` from slacktest's `conversations.info` when the channel is missing.
 - Remove a slacktest server's message queues from the global registry when it stops.
 - Send `Content-Type: application/json; charset=utf-8` for JSON Web API requests, so
   Slack no longer answers them with a `missing_charset` warning.
+- Check both `InputBlock` values and pointers for duplicate IDs in `OpenView` and
+  `ValidateUniqueBlockID`. Skip nil input pointers without panicking.
+- Set `Event.Request` on Socket Mode `EventTypeErrorBadMessage` events when the envelope
+  decodes but its payload does not, such as an unmapped Events API type or a malformed
+  slash command. `Client.Ack` can now acknowledge these requests, so Slack stops
+  redelivering them.
 
 ## [0.36.0] - 2026-11-14
 

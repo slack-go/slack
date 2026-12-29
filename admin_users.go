@@ -115,7 +115,9 @@ type AdminUsersListResponse struct {
 func (api *Client) AdminUsersList(ctx context.Context, options ...AdminUsersListOption) (*AdminUsersListResponse, error) {
 	params := adminUsersListParams{}
 	for _, opt := range options {
-		opt(&params)
+		if opt != nil {
+			opt(&params)
+		}
 	}
 
 	values := url.Values{

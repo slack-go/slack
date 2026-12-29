@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"reflect"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 type pinsHandler struct {
@@ -128,6 +130,35 @@ func TestSlack_RemovePin(t *testing.T) {
 			t.Errorf("%d: Got params %#v, want %#v", i, rh.gotParams, test.wantParams)
 		}
 	}
+}
+
+func TestListPinsContextMissingScope(t *testing.T) {
+	api := newResponseMetadataTestClient(t, "/pins.list", `{
+		"ok": false,
+		"error": "missing_scope",
+		"needed": "pins:read",
+		"provided": "chat:write",
+		"response_metadata": {"messages": ["Token lacks the required scope"]}
+	}`)
+
+	items, paging, err := api.ListPinsContext(t.Context(), "C1")
+	require.EqualError(t, err, "missing_scope")
+	require.Nil(t, items)
+	require.Nil(t, paging)
+	var slackErr SlackErrorResponse
+	require.ErrorAs(t, err, &slackErr)
+	require.Equal(t, "pins:read", slackErr.Needed)
+	require.Equal(t, "chat:write", slackErr.Provided)
+	require.Equal(t, []string{"Token lacks the required scope"}, slackErr.ResponseMetadata.Messages)
+}
+
+func TestListPinsContextFailureWithoutErrorCode(t *testing.T) {
+	api := newResponseMetadataTestClient(t, "/pins.list", `{"ok":false}`)
+
+	items, paging, err := api.ListPinsContext(t.Context(), "C1")
+	require.Error(t, err)
+	require.Nil(t, items)
+	require.Nil(t, paging)
 }
 
 func TestSlack_ListPins(t *testing.T) {

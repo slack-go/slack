@@ -39,7 +39,20 @@ func usersInfoHandler(w http.ResponseWriter, _ *http.Request) {
 }
 
 func botsInfoHandler(w http.ResponseWriter, r *http.Request) {
-	_, _ = w.Write([]byte(defaultBotInfoJSON(r.Context())))
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"ok": true,
+		"bot": map[string]any{
+			"id":      BotIDFromContext(r.Context()),
+			"app_id":  "A4H1JB4AZ",
+			"deleted": false,
+			"name":    BotNameFromContext(r.Context()),
+			"icons": map[string]string{
+				"image_36": "https://localhost.localdomain/img36.png",
+				"image_48": "https://localhost.localdomain/img48.png",
+				"image_72": "https://localhost.localdomain/img72.png",
+			},
+		},
+	})
 }
 
 type GroupConversationResponse struct {
@@ -149,10 +162,11 @@ func (sts *Server) postMessageHandler(w http.ResponseWriter, r *http.Request) {
 
 	ts := time.Now().Unix()
 	resp := &struct {
-		Ok      bool   `json:"ok"`
-		Channel string `json:"channel"`
-		Ts      string `json:"ts"`
-		Text    string `json:"text"`
+		Ok      bool            `json:"ok"`
+		Channel string          `json:"channel"`
+		Ts      string          `json:"ts"`
+		Text    string          `json:"text"`
+		Message json.RawMessage `json:"message"`
 	}{
 		Ok:      true,
 		Channel: values.Get("channel"),
@@ -205,6 +219,7 @@ func (sts *Server) postMessageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go sts.queueForWebsocket(string(jsonMessage), serverAddr)
+	resp.Message = jsonMessage
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
