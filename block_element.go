@@ -117,10 +117,16 @@ func NewAccessory(element BlockElement) *Accessory {
 		return &Accessory{WorkflowButtonElement: element}
 	case WorkflowButtonBlockElement:
 		return &Accessory{WorkflowButtonElement: &element}
+	case *UnknownBlockElement:
+		return &Accessory{UnknownElement: element}
 	case UnknownBlockElement:
 		return &Accessory{UnknownElement: &element}
+	case nil:
+		return &Accessory{}
 	default:
-		return &Accessory{UnknownElement: element.(*UnknownBlockElement)}
+		// Element types without an Accessory field keep their type as an
+		// unknown element instead of panicking.
+		return &Accessory{UnknownElement: &UnknownBlockElement{Type: element.ElementType()}}
 	}
 }
 
