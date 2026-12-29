@@ -95,7 +95,7 @@ func (c *DataTableRichTextCell) UnmarshalJSON(data []byte) error {
 // must be a DataTableRawTextCell or DataTableRawNumberCell. It is shown on clients
 // that do not support action cells.
 //
-// Slack API docs: https://docs.slack.dev/reference/block-kit/blocks/data-table-block/#schema-for-action_cell
+// Slack API docs: https://docs.slack.dev/reference/block-kit/blocks/data-table-block#schema-action-cell
 type DataTableActionCell struct {
 	Type     DataTableCellType   `json:"type"`
 	Element  *ButtonBlockElement `json:"element"`

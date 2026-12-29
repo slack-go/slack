@@ -43,7 +43,7 @@ type (
 
 // WorkflowsFeaturedAdd adds featured workflows to a channel.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.featured.add
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.featured.add
 func (api *Client) WorkflowsFeaturedAdd(ctx context.Context, input *WorkflowsFeaturedAddInput) error {
 	response := struct {
 		SlackResponse
@@ -68,7 +68,7 @@ func (api *Client) WorkflowsFeaturedAdd(ctx context.Context, input *WorkflowsFea
 
 // WorkflowsFeaturedList lists featured workflows for the given channels.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.featured.list
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.featured.list
 func (api *Client) WorkflowsFeaturedList(ctx context.Context, input *WorkflowsFeaturedListInput) (*WorkflowsFeaturedListOutput, error) {
 	response := struct {
 		SlackResponse
@@ -94,7 +94,7 @@ func (api *Client) WorkflowsFeaturedList(ctx context.Context, input *WorkflowsFe
 
 // WorkflowsFeaturedRemove removes featured workflows from a channel.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.featured.remove
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.featured.remove
 func (api *Client) WorkflowsFeaturedRemove(ctx context.Context, input *WorkflowsFeaturedRemoveInput) error {
 	response := struct {
 		SlackResponse
@@ -119,7 +119,7 @@ func (api *Client) WorkflowsFeaturedRemove(ctx context.Context, input *Workflows
 
 // WorkflowsFeaturedSet replaces all featured workflows in a channel with the given triggers.
 //
-// Slack API Docs:https://api.slack.com/methods/workflows.featured.set
+// Slack API docs: https://docs.slack.dev/reference/methods/workflows.featured.set
 func (api *Client) WorkflowsFeaturedSet(ctx context.Context, input *WorkflowsFeaturedSetInput) error {
 	response := struct {
 		SlackResponse

@@ -335,7 +335,7 @@ func (api *Client) GetFileInfo(fileID string, count, page int) (*File, []Comment
 }
 
 // GetFileInfoContext retrieves a file and related comments with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.info
+// Slack API docs: https://docs.slack.dev/reference/methods/files.info
 func (api *Client) GetFileInfoContext(ctx context.Context, fileID string, count, page int) (*File, []Comment, *Paging, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -374,7 +374,7 @@ func (api *Client) GetFiles(params GetFilesParameters) ([]File, *Paging, error) 
 }
 
 // GetFilesContext retrieves all files according to the parameters given with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.list
+// Slack API docs: https://docs.slack.dev/reference/methods/files.list
 func (api *Client) GetFilesContext(ctx context.Context, params GetFilesParameters) ([]File, *Paging, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -496,7 +496,7 @@ func (api *Client) DeleteFile(fileID string) error {
 }
 
 // DeleteFileContext deletes a file with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.delete
+// Slack API docs: https://docs.slack.dev/reference/methods/files.delete
 func (api *Client) DeleteFileContext(ctx context.Context, fileID string) (err error) {
 	values := url.Values{
 		"token": {api.token},
@@ -514,7 +514,7 @@ func (api *Client) RevokeFilePublicURL(fileID string) (*File, error) {
 }
 
 // RevokeFilePublicURLContext disables public/external sharing for a file with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.revokePublicURL
+// Slack API docs: https://docs.slack.dev/reference/methods/files.revokePublicURL
 func (api *Client) RevokeFilePublicURLContext(ctx context.Context, fileID string) (*File, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -535,7 +535,7 @@ func (api *Client) ShareFilePublicURL(fileID string) (*File, []Comment, *Paging,
 }
 
 // ShareFilePublicURLContext enabled public/external sharing for a file with a custom context.
-// Slack API docs: https://api.slack.com/methods/files.sharedPublicURL
+// Slack API docs: https://docs.slack.dev/reference/methods/files.sharedPublicURL
 func (api *Client) ShareFilePublicURLContext(ctx context.Context, fileID string) (*File, []Comment, *Paging, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -550,7 +550,7 @@ func (api *Client) ShareFilePublicURLContext(ctx context.Context, fileID string)
 }
 
 // GetUploadURLExternalContext gets a URL and fileID from slack which can later be used to upload a file.
-// Slack API docs: https://api.slack.com/methods/files.getUploadURLExternal
+// Slack API docs: https://docs.slack.dev/reference/methods/files.getUploadURLExternal
 func (api *Client) GetUploadURLExternalContext(ctx context.Context, params GetUploadURLExternalParameters) (*GetUploadURLExternalResponse, error) {
 	if params.FileName == "" {
 		return nil, fmt.Errorf("FileName cannot be empty")
@@ -604,7 +604,7 @@ func (api *Client) UploadToURL(ctx context.Context, params UploadToURLParameters
 }
 
 // CompleteUploadExternalContext once files are uploaded, this completes the upload and shares it to the specified channels
-// Slack API docs: https://api.slack.com/methods/files.completeUploadExternal
+// Slack API docs: https://docs.slack.dev/reference/methods/files.completeUploadExternal
 func (api *Client) CompleteUploadExternalContext(ctx context.Context, params CompleteUploadExternalParameters) (file *CompleteUploadExternalResponse, err error) {
 	filesBytes, err := json.Marshal(params.Files)
 	if err != nil {
@@ -657,7 +657,7 @@ func (api *Client) UploadFile(params UploadFileParameters) (*FileSummary, error)
 //  2. Send the file as a post to the URL provided by slack
 //  3. Complete the upload and share it to the specified channels using files.completeUploadExternal
 //
-// Slack Docs: https://api.slack.com/messaging/files#uploading_files
+// Slack Docs: https://docs.slack.dev/messaging/working-with-files#uploading_files
 func (api *Client) UploadFileContext(ctx context.Context, params UploadFileParameters) (file *FileSummary, err error) {
 	if params.Filename == "" {
 		return nil, fmt.Errorf("file.upload.v2: filename cannot be empty")

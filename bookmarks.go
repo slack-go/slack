@@ -64,7 +64,7 @@ func (api *Client) AddBookmark(channelID string, params AddBookmarkParameters) (
 }
 
 // AddBookmarkContext adds a bookmark in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/bookmarks.add
+// Slack API docs: https://docs.slack.dev/reference/methods/bookmarks.add
 func (api *Client) AddBookmarkContext(ctx context.Context, channelID string, params AddBookmarkParameters) (Bookmark, error) {
 	values := url.Values{
 		"channel_id": {channelID},
@@ -100,7 +100,7 @@ func (api *Client) RemoveBookmark(channelID, bookmarkID string) error {
 }
 
 // RemoveBookmarkContext removes a bookmark from a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/bookmarks.remove
+// Slack API docs: https://docs.slack.dev/reference/methods/bookmarks.remove
 func (api *Client) RemoveBookmarkContext(ctx context.Context, channelID, bookmarkID string) error {
 	values := url.Values{
 		"channel_id":  {channelID},
@@ -145,7 +145,7 @@ func (api *Client) EditBookmark(channelID, bookmarkID string, params EditBookmar
 }
 
 // EditBookmarkContext edits a bookmark in a channel with a custom context.
-// Slack API docs: https://api.slack.com/methods/bookmarks.edit
+// Slack API docs: https://docs.slack.dev/reference/methods/bookmarks.edit
 func (api *Client) EditBookmarkContext(ctx context.Context, channelID, bookmarkID string, params EditBookmarkParameters) (Bookmark, error) {
 	values := url.Values{
 		"channel_id":  {channelID},

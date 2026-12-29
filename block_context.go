@@ -3,7 +3,7 @@ package slack
 // ContextBlock defines data that is used to display message context, which can
 // include both images and text.
 //
-// More Information: https://api.slack.com/reference/messaging/blocks#context
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/context-block
 type ContextBlock struct {
 	Type            MessageBlockType `json:"type"`
 	BlockID         string           `json:"block_id,omitempty"`

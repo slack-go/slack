@@ -2,7 +2,7 @@ package slack
 
 // ActionBlock defines data that is used to hold interactive elements.
 //
-// More Information: https://api.slack.com/reference/messaging/blocks#actions
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/actions-block
 type ActionBlock struct {
 	Type     MessageBlockType `json:"type"`
 	BlockID  string           `json:"block_id,omitempty"`

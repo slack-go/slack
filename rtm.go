@@ -28,7 +28,7 @@ const (
 // To have a fully managed Websocket connection, use `NewRTM`, and call `ManageConnection()` on it.
 //
 // Deprecated: Use [ConnectRTM] instead.
-// For more details, see: https://api.slack.com/changelog/2021-10-rtm-start-to-stop
+// For more details, see: https://docs.slack.dev/changelog/2021-10-rtm-start-to-stop
 func (api *Client) StartRTM() (info *Info, websocketURL string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), websocketDefaultTimeout)
 	defer cancel()
@@ -41,7 +41,7 @@ func (api *Client) StartRTM() (info *Info, websocketURL string, err error) {
 // To have a fully managed Websocket connection, use `NewRTM`, and call `ManageConnection()` on it.
 //
 // Deprecated: Use [ConnectRTMContext] instead.
-// For more details, see: https://api.slack.com/changelog/2021-10-rtm-start-to-stop
+// For more details, see: https://docs.slack.dev/changelog/2021-10-rtm-start-to-stop
 func (api *Client) StartRTMContext(ctx context.Context) (info *Info, websocketURL string, err error) {
 	response := &infoResponseFull{}
 	err = api.postMethod(ctx, "rtm.start", url.Values{"token": {api.token}}, response)
@@ -83,7 +83,7 @@ func (api *Client) ConnectRTMContext(ctx context.Context) (info *Info, websocket
 type RTMOption func(*RTM)
 
 // RTMOptionUseStart as of 11th July 2017 you should prefer setting this to false, see:
-// https://api.slack.com/changelog/2017-04-start-using-rtm-connect-and-stop-using-rtm-start
+// https://docs.slack.dev/changelog/2017/04/01/start-using-rtm-connect-and-stop-using-rtm-start
 func RTMOptionUseStart(b bool) RTMOption {
 	return func(rtm *RTM) {
 		rtm.useRTMStart = b

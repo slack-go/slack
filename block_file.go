@@ -2,7 +2,7 @@ package slack
 
 // FileBlock defines data that is used to display a remote file.
 //
-// More Information: https://api.slack.com/reference/block-kit/blocks#file
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/file-block
 type FileBlock struct {
 	Type       MessageBlockType `json:"type"`
 	BlockID    string           `json:"block_id,omitempty"`

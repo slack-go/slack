@@ -5,7 +5,7 @@ import (
 )
 
 // RichTextBlock defines a new block of type rich_text.
-// More Information: https://api.slack.com/changelog/2019-09-what-they-see-is-what-you-get-and-more-and-less
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/rich-text-block
 type RichTextBlock struct {
 	Type     MessageBlockType  `json:"type"`
 	BlockID  string            `json:"block_id,omitempty"`

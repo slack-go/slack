@@ -2,7 +2,7 @@ package slack
 
 // VideoBlock defines data required to display a video as a block element
 //
-// More Information: https://api.slack.com/reference/block-kit/blocks#video
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/video-block
 type VideoBlock struct {
 	Type            MessageBlockType `json:"type"`
 	VideoURL        string           `json:"video_url"`

@@ -1,13 +1,13 @@
 package slack
 
-// SlackMetadata https://api.slack.com/reference/metadata
+// SlackMetadata https://docs.slack.dev/messaging/message-metadata/
 type SlackMetadata struct {
 	EventType    string         `json:"event_type"`
 	EventPayload map[string]any `json:"event_payload"`
 }
 
 // Work Object entity type constants.
-// See https://docs.slack.dev/messaging/work-objects/
+// See https://docs.slack.dev/messaging/work-objects-implementation#supported-entity-types
 const (
 	EntityTypeTask        = "slack#/entities/task"
 	EntityTypeFile        = "slack#/entities/file"

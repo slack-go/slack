@@ -181,7 +181,7 @@ func (api *Client) GetTeamProfile(teamID ...string) (*TeamProfile, error) {
 }
 
 // GetTeamProfileContext gets the Team Profile settings of the user with a custom context.
-// Slack API docs: https://api.slack.com/methods/team.profile.get
+// Slack API docs: https://docs.slack.dev/reference/methods/team.profile.get
 func (api *Client) GetTeamProfileContext(ctx context.Context, teamID ...string) (*TeamProfile, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -204,7 +204,7 @@ func (api *Client) GetAccessLogs(params AccessLogParameters) ([]Login, string, e
 }
 
 // GetAccessLogsContext retrieves a page of logins according to the parameters given with a custom context.
-// Slack API docs: https://api.slack.com/methods/team.accessLogs
+// Slack API docs: https://docs.slack.dev/reference/methods/team.accessLogs
 func (api *Client) GetAccessLogsContext(ctx context.Context, params AccessLogParameters) ([]Login, string, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -241,7 +241,7 @@ func (api *Client) GetBillableInfo(params GetBillableInfoParams) (map[string]Bil
 }
 
 // GetBillableInfoContext gets the billable users information of the team with a custom context.
-// Slack API docs: https://api.slack.com/methods/team.billableInfo
+// Slack API docs: https://docs.slack.dev/reference/methods/team.billableInfo
 func (api *Client) GetBillableInfoContext(ctx context.Context, params GetBillableInfoParams) (map[string]BillingActive, error) {
 	values := url.Values{
 		"token": {api.token},

@@ -155,7 +155,7 @@ func (api *Client) RemoveReaction(name string, item ItemRef) error {
 }
 
 // RemoveReactionContext removes a reaction emoji from a message, file or file comment with a custom context.
-// Slack API docs: https://api.slack.com/methods/reactions.remove
+// Slack API docs: https://docs.slack.dev/reference/methods/reactions.remove
 func (api *Client) RemoveReactionContext(ctx context.Context, name string, item ItemRef) error {
 	values := url.Values{
 		"token": {api.token},
@@ -191,7 +191,7 @@ func (api *Client) GetReactions(item ItemRef, params GetReactionsParameters) (Re
 }
 
 // GetReactionsContext returns item and details about the reactions on an item with a custom context.
-// Slack API docs: https://api.slack.com/methods/reactions.get
+// Slack API docs: https://docs.slack.dev/reference/methods/reactions.get
 func (api *Client) GetReactionsContext(ctx context.Context, item ItemRef, params GetReactionsParameters) (ReactedItem, error) {
 	values := url.Values{
 		"token": {api.token},
@@ -231,7 +231,7 @@ func (api *Client) ListReactions(params ListReactionsParameters) ([]ReactedItem,
 }
 
 // ListReactionsContext returns information about the items a user reacted to with a custom context.
-// Slack API docs: https://api.slack.com/methods/reactions.list
+// Slack API docs: https://docs.slack.dev/reference/methods/reactions.list
 func (api *Client) ListReactionsContext(ctx context.Context, params ListReactionsParameters) ([]ReactedItem, string, error) {
 	values := url.Values{
 		"token": {api.token},

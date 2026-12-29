@@ -6,8 +6,8 @@
 
 // Note: Within your slack app you will need to enable and provide a URL for "Interactivity & Shortcuts" and "Slash Commands"
 // Note: Set SLACK_BOT_TOKEN and SLACK_SIGNING_SECRET environment variables
-// You can use ngrok to test this example: https://api.slack.com/tutorials/tunneling-with-ngrok
-// Helpful slack documentation to learn more: https://api.slack.com/interactivity/handling
+// You can use ngrok to test this example: https://docs.slack.dev/tools/node-slack-sdk/tutorials/local-development#using-a-local-request-url-for-development
+// Helpful slack documentation to learn more: https://docs.slack.dev/interactivity/handling-user-interaction
 
 package main
 
@@ -175,7 +175,7 @@ func handleModal(token string) func(w http.ResponseWriter, r *http.Request) {
 			// you can use any modal you want to show to users just like creating modal.
 			updateModal := updateModal()
 			// You must set one of external_id or view_id and you can use hash for avoiding race condition.
-			// More details: https://api.slack.com/surfaces/modals/using#updating_apis
+			// More details: https://docs.slack.dev/surfaces/modals#updating_apis
 			_, err := api.UpdateView(updateModal, "", i.View.Hash, i.View.ID)
 			// Wait for a few seconds to see result this code is necesarry due to slack server modal is going to be closed after the update
 			time.Sleep(time.Second * 2)

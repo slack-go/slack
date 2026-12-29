@@ -12,11 +12,11 @@ import (
 	"github.com/slack-go/slack/socketmode"
 )
 
-// This is an example of AI apps https://api.slack.com/docs/apps/ai
+// For an overview of AI apps, see https://docs.slack.dev/ai/developing-agents
 // Developing and using AI apps requires a paid plan or joining the Developer Program and provision a sandbox with access to all Slack features for free.
 //
-// This example also have calling https://api.slack.com/docs/apps/data-access-api sample code.
-// This API is currently in a limited access stage. You may be able to obtain a token and call the API, but to get a valid response, you must be enrolled in the program. Contact Customer Experience at feedback@slack.com to request to be added.
+// The Real-time Search API is available to internal and Marketplace apps.
+// See https://docs.slack.dev/apis/web-api/real-time-search-api
 func main() {
 	appToken := os.Getenv("SLACK_APP_TOKEN")
 	if appToken == "" {
@@ -119,15 +119,15 @@ func middlewareAppMentionEvent(evt *socketmode.Event, client *socketmode.Client)
 	}
 }
 
-// This is sample of calling https://api.slack.com/docs/apps/data-access-api
-// This API is currently in a limited access stage. You may be able to obtain a token and call the API, but to get a valid response, you must be enrolled in the program. Contact Customer Experience at feedback@slack.com to request to be added.
+// Search with the action token from the app mention.
+// See https://docs.slack.dev/apis/web-api/real-time-search-api#action-token
 func searchAssistantContext(ctx context.Context, client *socketmode.Client, at *slackevents.AssistantThreadActionToken, text, channel, ts string) error {
 	// Assistant thread message handling
 	if at != nil {
 		fmt.Printf("Assistant thread message received - text: %s, channel: %s",
 			text, channel)
 
-		// Call Data Access API for context search
+		// Call the Real-time Search API for context search
 		resp, err := client.SearchAssistantContextContext(ctx, slack.AssistantSearchContextParameters{
 			Query:        text,
 			ActionToken:  at.ActionToken,

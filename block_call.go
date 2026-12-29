@@ -2,7 +2,7 @@ package slack
 
 // CallBlock defines data that is used to display a call in slack.
 //
-// More Information: https://api.slack.com/apis/calls#post_to_channel
+// More Information: https://docs.slack.dev/apis/web-api/using-the-calls-api#post_to_channel
 type CallBlock struct {
 	Type    MessageBlockType `json:"type"`
 	BlockID string           `json:"block_id,omitempty"`

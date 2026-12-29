@@ -7,7 +7,7 @@ package slack
 // leaves the translating to Slack to ensure your message appears as intended. Note that
 // passing a single block may result in multiple blocks after translation.
 //
-// More Information: https://api.slack.com/reference/block-kit/blocks#markdown
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/markdown-block
 type MarkdownBlock struct {
 	Type    MessageBlockType `json:"type"`
 	BlockID string           `json:"block_id,omitempty"`

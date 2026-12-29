@@ -30,7 +30,7 @@ func (api *Client) SendAuthRevoke(token string) (*AuthRevokeResponse, error) {
 }
 
 // SendAuthRevokeContext sends a revocation request for the token to auth.revoke with a custom context.
-// Slack API docs: https://api.slack.com/methods/auth.revoke
+// Slack API docs: https://docs.slack.dev/reference/methods/auth.revoke
 func (api *Client) SendAuthRevokeContext(ctx context.Context, token string) (*AuthRevokeResponse, error) {
 	if token == "" {
 		token = api.token
@@ -60,7 +60,7 @@ func (api *Client) ListTeams(params ListTeamsParameters) ([]Team, string, error)
 }
 
 // ListTeamsContext returns all workspaces a token can access with a custom context.
-// Slack API docs: https://api.slack.com/methods/auth.teams.list
+// Slack API docs: https://docs.slack.dev/reference/methods/auth.teams.list
 func (api *Client) ListTeamsContext(ctx context.Context, params ListTeamsParameters) ([]Team, string, error) {
 	values := url.Values{
 		"token": {api.token},

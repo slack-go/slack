@@ -93,7 +93,7 @@ func (api *Client) FunctionCompleteError(functionExecutionID string, errorMessag
 
 // FunctionCompleteErrorContext indicates function is completed with error
 func (api *Client) FunctionCompleteErrorContext(ctx context.Context, functionExecutionID string, errorMessage string) error {
-	// More information: https://api.slack.com/methods/functions.completeError
+	// More information: https://docs.slack.dev/reference/methods/functions.completeError
 	r := FunctionCompleteErrorRequest{
 		FunctionExecutionID: functionExecutionID,
 	}

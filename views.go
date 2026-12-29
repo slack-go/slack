@@ -109,7 +109,7 @@ func NewUpdateViewSubmissionResponse(view *ModalViewRequest) *ViewSubmissionResp
 //
 // For Socket Mode apps, pass this as the payload argument to Ack().
 //
-// See https://docs.slack.dev/surfaces/modals#pushing_views
+// See https://docs.slack.dev/surfaces/modals#add_response
 func NewPushViewSubmissionResponse(view *ModalViewRequest) *ViewSubmissionResponse {
 	return &ViewSubmissionResponse{
 		ResponseAction: RAPush,

@@ -23,7 +23,7 @@ type Message struct {
 	Root *Msg `json:"root,omitempty"`
 }
 
-// Msg SubTypes (https://api.slack.com/events/message)
+// Msg SubTypes (https://docs.slack.dev/reference/events/message)
 const (
 	MsgSubTypeBotMessage                = "bot_message"                 // [Events API, RTM] A message was posted by an integration
 	MsgSubTypeMeMessage                 = "me_message"                  // [Events API, RTM] A /me message was sent
@@ -86,7 +86,7 @@ type Msg struct {
 	DeletedTimestamp string `json:"deleted_ts,omitempty"` // message_deleted
 	EventTimestamp   string `json:"event_ts,omitempty"`
 
-	// bot_message (https://api.slack.com/events/message/bot_message)
+	// bot_message (https://docs.slack.dev/reference/events/message/bot_message)
 	BotID      string      `json:"bot_id,omitempty"`
 	Username   string      `json:"username,omitempty"`
 	Icons      *Icon       `json:"icons,omitempty"`
@@ -140,7 +140,7 @@ type Msg struct {
 	// pinned_item
 	ItemType string `json:"item_type,omitempty"`
 
-	// https://api.slack.com/rtm
+	// https://docs.slack.dev/legacy/legacy-rtm-api
 	ReplyTo int    `json:"reply_to,omitempty"`
 	Team    string `json:"team,omitempty"`
 

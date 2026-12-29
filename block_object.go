@@ -8,7 +8,7 @@ import (
 
 // Block Objects are also known as Composition Objects
 //
-// For more information: https://api.slack.com/reference/messaging/composition-objects
+// For more information: https://docs.slack.dev/reference/block-kit/composition-objects
 
 // blockObject object types
 const (
@@ -105,7 +105,7 @@ func getBlockObjectType(obj map[string]any) string {
 
 // TextBlockObject defines a text element object to be used with blocks
 //
-// More Information: https://api.slack.com/reference/messaging/composition-objects#text
+// More Information: https://docs.slack.dev/reference/block-kit/composition-objects/text-object
 type TextBlockObject struct {
 	Type     string `json:"type"`
 	Text     string `json:"text"`
@@ -133,12 +133,12 @@ func (s TextBlockObject) Validate() error {
 		return errors.New("verbatim cannot be set for plain_text type")
 	}
 
-	// https://api.slack.com/reference/block-kit/composition-objects#text__fields
+	// https://docs.slack.dev/reference/block-kit/composition-objects/text-object#fields
 	if len(s.Text) == 0 {
 		return errors.New("text must have a minimum length of 1")
 	}
 
-	// https://api.slack.com/reference/block-kit/composition-objects#text__fields
+	// https://docs.slack.dev/reference/block-kit/composition-objects/text-object#fields
 	if utf8.RuneCountInString(s.Text) > 3000 {
 		return errors.New("text cannot be longer than 3000 characters")
 	}
@@ -185,7 +185,7 @@ func (t TextBlockObject) BlockType() MessageBlockType {
 // any interactive element. This dialog will ask the user to confirm their action by
 // offering a confirm and deny buttons.
 //
-// More Information: https://api.slack.com/reference/messaging/composition-objects#confirm
+// More Information: https://docs.slack.dev/reference/block-kit/composition-objects/confirmation-dialog-object
 type ConfirmationBlockObject struct {
 	Title   *TextBlockObject `json:"title"`
 	Text    *TextBlockObject `json:"text"`
@@ -212,7 +212,7 @@ func NewConfirmationBlockObject(title, text, confirm, deny *TextBlockObject) *Co
 
 // OptionBlockObject represents a single selectable item in a select menu
 //
-// More Information: https://api.slack.com/reference/messaging/composition-objects#option
+// More Information: https://docs.slack.dev/reference/block-kit/composition-objects/option-object
 type OptionBlockObject struct {
 	Text        *TextBlockObject `json:"text"`
 	Value       string           `json:"value"`
@@ -231,7 +231,7 @@ func NewOptionBlockObject(value string, text, description *TextBlockObject) *Opt
 
 // OptionGroupBlockObject Provides a way to group options in a select menu.
 //
-// More Information: https://api.slack.com/reference/messaging/composition-objects#option-group
+// More Information: https://docs.slack.dev/reference/block-kit/composition-objects/option-group-object
 type OptionGroupBlockObject struct {
 	Label   *TextBlockObject     `json:"label,omitempty"`
 	Options []*OptionBlockObject `json:"options"`

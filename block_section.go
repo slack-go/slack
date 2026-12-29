@@ -2,7 +2,7 @@ package slack
 
 // SectionBlock defines a new block of type section
 //
-// More Information: https://api.slack.com/reference/messaging/blocks#section
+// More Information: https://docs.slack.dev/reference/block-kit/blocks/section-block
 type SectionBlock struct {
 	Type      MessageBlockType   `json:"type"`
 	Text      *TextBlockObject   `json:"text,omitempty"`
@@ -33,7 +33,7 @@ func SectionBlockOptionBlockID(blockID string) SectionBlockOption {
 
 // SectionBlockOptionExpand allows long text to be auto-expanded when displaying
 //
-// @see https://api.slack.com/reference/block-kit/blocks#section
+// @see https://docs.slack.dev/reference/block-kit/blocks/section-block
 func SectionBlockOptionExpand(shouldExpand bool) SectionBlockOption {
 	return func(block *SectionBlock) {
 		block.Expand = shouldExpand
