@@ -201,6 +201,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `NewAccessory` no longer panics for element types without an `Accessory` field
+  (such as `email_text_input`) or for a nil element. Unsupported elements are
+  returned as an `UnknownElement` carrying their type.
 - Decode `UserPrefs.ExpandInlineImages` and `UserPrefs.ExpandInternalInlineImages` from
   Slack's `expand_inline_imgs` and `expand_internal_inline_imgs` keys. They read
   `expand_inline_images` and `expand_internal_inline_images`, which Slack does not send, so

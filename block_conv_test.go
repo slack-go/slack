@@ -339,3 +339,22 @@ func TestAccessoryUnmarshalNullAndUnknown(t *testing.T) {
 		})
 	}
 }
+
+func TestNewAccessoryUnsupportedElementTypes(t *testing.T) {
+	text := NewTextBlockObject(PlainTextType, "label", false, false)
+	for _, element := range []BlockElement{
+		NewDateTimePickerBlockElement("action"),
+		NewEmailTextInputBlockElement(text, "action"),
+		NewURLTextInputBlockElement(text, "action"),
+		NewNumberInputBlockElement(text, "action", false),
+		NewFileInputBlockElement("action"),
+		NewFeedbackButtonsBlockElement("action", nil, nil),
+		NewIconButtonBlockElement("trash", text, "action"),
+	} {
+		accessory := NewAccessory(element)
+		require.NotNil(t, accessory.UnknownElement, "element type %s", element.ElementType())
+		assert.Equal(t, element.ElementType(), accessory.UnknownElement.Type)
+	}
+
+	assert.Equal(t, &Accessory{}, NewAccessory(nil))
+}
