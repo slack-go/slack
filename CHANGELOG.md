@@ -210,6 +210,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   which Slack does not send, so it was always false. See the
   [Node SDK chat.postMessage response](https://github.com/slackapi/node-slack-sdk/blob/e5add6e7a695c4c27507eb4a71e5a461aadd9a6d/packages/web-api/src/types/response/ChatPostMessageResponse.ts#L1353-L1359).
 - Send an empty outputs object instead of `null` when completing a function without outputs.
+- Reject duplicate input block IDs in `PushView`, `UpdateView` and `PublishView`, as `OpenView` already did, instead of sending a view Slack rejects.
 - Serialize slacktest JSON pong replies with queued WebSocket messages to prevent concurrent writes.
 - Return the posted message in slacktest's `chat.postMessage` response so
   `PostMessageWithResponse` can read the thread timestamp, text, blocks and attachments.

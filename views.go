@@ -202,8 +202,13 @@ func (api *Client) OpenView(triggerID string, view ModalViewRequest) (*ViewRespo
 
 // ValidateUniqueBlockID reports whether the nonempty IDs of input blocks are unique.
 func ValidateUniqueBlockID(view ModalViewRequest) bool {
+	return validateUniqueBlockIDs(view.Blocks)
+}
+
+// validateUniqueBlockIDs reports whether the nonempty IDs of input blocks are unique.
+func validateUniqueBlockIDs(blocks Blocks) bool {
 	seen := map[string]bool{}
-	for _, b := range view.Blocks.BlockSet {
+	for _, b := range blocks.BlockSet {
 		var id string
 		switch input := b.(type) {
 		case InputBlock:
@@ -275,6 +280,11 @@ func (api *Client) PublishViewContext(
 	if req.UserID == "" {
 		return nil, ErrParametersMissing
 	}
+
+	if !validateUniqueBlockIDs(req.View.Blocks) {
+		return nil, ErrBlockIDNotUnique
+	}
+
 	encoded, err := json.Marshal(req)
 	if err != nil {
 		return nil, err
@@ -303,6 +313,11 @@ func (api *Client) PushViewContext(
 	if triggerID == "" {
 		return nil, ErrParametersMissing
 	}
+
+	if !validateUniqueBlockIDs(view.Blocks) {
+		return nil, ErrBlockIDNotUnique
+	}
+
 	req := pushViewRequest{
 		TriggerID: triggerID,
 		View:      view,
@@ -336,6 +351,11 @@ func (api *Client) UpdateViewContext(
 	if externalID == "" && viewID == "" {
 		return nil, ErrParametersMissing
 	}
+
+	if !validateUniqueBlockIDs(view.Blocks) {
+		return nil, ErrBlockIDNotUnique
+	}
+
 	req := updateViewRequest{
 		View:       view,
 		ExternalID: externalID,
