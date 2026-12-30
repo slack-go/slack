@@ -46,6 +46,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Add `slackevents.ManagedAppDeletedEvent` and
+  `slackevents.UserGuestStatusChangedEvent`, with the `ManagedAppDeleted` and
+  `UserGuestStatusChanged` event types registered in
+  `EventsAPIInnerEventMapping`. `ParseEvent` (and Socket Mode, which uses it)
+  previously rejected `managed_app_deleted` and `user_guest_status_changed`
+  deliveries as unknown inner events and dropped them.
 - Add `WorkObjectEntity.IsRefreshable` for the `is_refreshable` key on Work Object
   entities sent through `chat.postMessage` and `chat.unfurl`. Set it to false to hide the
   refresh button and stop Slack refreshing the entity automatically. It's a `*bool` because
