@@ -679,6 +679,34 @@ func TestSetUserPhoto(t *testing.T) {
 	}
 }
 
+func TestSetUserPhotoEarlyRejection(t *testing.T) {
+	photo, _ := createUserPhoto(t)
+	synctest.Test(t, func(t *testing.T) {
+		tail, writer := io.Pipe()
+		defer writer.Close()
+		client := multipartTestClient(func(req *http.Request) (*http.Response, error) {
+			defer req.Body.Close()
+			_, _ = io.CopyN(io.Discard, req.Body, 1)
+			body := io.MultiReader(strings.NewReader(`{"ok":false,"error":"bad_image","warning":"missing_charset"}`), tail)
+			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"X-Slack-Req-Id": {"abc"}}, Body: io.NopCloser(body)}, nil
+		})
+		var warnings []string
+		var requestID string
+		api := New("token", OptionHTTPClient(client), OptionOnWarning(func(_ string, _ any, w *Warning) {
+			warnings = append(warnings, w.Codes...)
+		}), OptionOnResponseHeaders(func(path string, headers http.Header) {
+			assert.Equal(t, "users.setPhoto", path)
+			requestID = headers.Get("X-Slack-Req-Id")
+		}))
+		err := api.SetUserPhotoContext(t.Context(), photo, UserSetPhotoParams{})
+		var rejection SlackErrorResponse
+		require.ErrorAs(t, err, &rejection)
+		assert.Equal(t, "bad_image", rejection.Err)
+		assert.Equal(t, []string{"missing_charset"}, warnings)
+		assert.Equal(t, "abc", requestID)
+	})
+}
+
 func setUserPhotoHandler(wantBytes []byte, wantParams UserSetPhotoParams) http.HandlerFunc {
 	const maxMemory = 1 << 20 // 1 MB
 

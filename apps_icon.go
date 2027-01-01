@@ -24,6 +24,8 @@ func (api *Client) SetAppIcon(token, appID string, icon SetAppIconParameters) er
 
 // SetAppIconContext sets the icon of an app with a custom context. An empty token
 // falls back to the configuration token set with OptionConfigToken.
+// If Slack accepts the call before the file upload finishes, SetAppIconContext
+// returns an [IncompleteUploadError].
 //
 // Slack API docs: https://docs.slack.dev/reference/methods/apps.icon.set
 func (api *Client) SetAppIconContext(ctx context.Context, token, appID string, icon SetAppIconParameters) error {
