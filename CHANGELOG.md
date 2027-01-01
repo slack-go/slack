@@ -52,6 +52,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Slack refreshes when the key is missing: leave it nil for Slack's default. The
   [Work Objects implementation guide](https://docs.slack.dev/messaging/work-objects-implementation)
   documents the key, but the `chat.unfurl` and `chat.postMessage` references don't list it yet.
+- Block Kit: Add the [`question` block](https://docs.slack.dev/reference/block-kit/blocks/question-block)
+  through `QuestionBlock`, which asks the user up to 10 single- or multi-select
+  questions in a message. Build it with `NewQuestionBlock`, `NewQuestion` and
+  `NewMultiSelectQuestion`, and check Slack's limits with `Validate`. Read the submitted
+  answers from the `block_actions` payload with `BlockAction.QuestionAnswers`; the action
+  ID is `QuestionBlockSubmitActionID`. After submission, Slack's `submitted`, `answers`,
+  `answered_by` and `fallback` fields decode into the block. Slack names the `answers`
+  keys but not their types: `selected_options` decodes as a list of labels.
 - Block Kit: Add the `condition` block through `ConditionBlock`, which renders the
   first case whose conditions match the viewer's Slack client (`desktop`, `ios` or
   `android`), or its default. Slack doesn't document this block yet; its shape matches

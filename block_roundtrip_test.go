@@ -37,6 +37,10 @@ func TestBlockRealPayloadRoundTrip(t *testing.T) {
 		payload string
 	}{
 		{
+			name:    "question block from the Slack reference",
+			payload: questionBlockDocsPayload,
+		},
+		{
 			name: "layout with typed child blocks and explicit empty fallback",
 			payload: `{
 				"type": "layout",

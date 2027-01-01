@@ -90,6 +90,8 @@ func (b *Blocks) UnmarshalJSON(data []byte) error {
 			block = &LayoutBlock{}
 		case "condition":
 			block = &ConditionBlock{}
+		case "question":
+			block = &QuestionBlock{}
 		default:
 			block = &UnknownBlock{raw: r}
 		}
